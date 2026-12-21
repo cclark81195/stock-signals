@@ -22,7 +22,7 @@ export const sma = (arr, n) => {
 const monthOf = (d) => d.slice(0, 7);
 const dow = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
 /** Is index i the first trading day of a new month / week / (always, for "day")? */
-const isRebalanceDay = (dates, i, every) => {
+export const isRebalanceDay = (dates, i, every) => {
   if (every === "day") return true;
   if (every === "week") return dow(dates[i]) < dow(dates[i - 1]) || (Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 86400000 >= 5;
   return monthOf(dates[i]) !== monthOf(dates[i - 1]);

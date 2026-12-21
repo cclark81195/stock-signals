@@ -10,14 +10,23 @@
 //   holding  what the strategy holds now, with each stop
 // `final` is false while today's session is still trading: the alerts then say what happens if the price
 // closes where it is now. Big lists come in parts of 40: ask for part=2, 3, ... while `nextPart` is set.
+//
+// strategy=momentum (the leaderboard, "hold the top-ranked stocks") takes the leaderboard settings instead:
+//   moScore=momentum|dip moEvery=month|week|day moN=20 moLook=12 moSkip=1 moBuf=0 moSec=0 moLiq=0 moStop=0 moVol=0 moJoin=1 mkt=0 slipBps=5
+// and ranks the whole stock list in one call (no parts). On a rebalance day `rebalance` is true and `sells` / `buys`
+// list the trades the strategy makes at that day's close, decided on the previous close, so they are known from the
+// open. `holding` is what it owns after them, and `preview` is the ranking as of the latest close.
 // Research only: this places no orders.
 import { fetchChart, mapLimit } from "../lib/yahoo.js";
 import { getConstituents } from "../lib/constituents.js";
 import { getRussell, RUSSELL_KEYS } from "../lib/russell.js";
 import { ETF_UNIVERSE } from "../lib/etf-universe.js";
 import { toDaily, aboveSma200Map } from "../lib/swing/engine.js";
-import { configFromQuery } from "../lib/swing/params.js";
-import { liveSignals, sessionFinal } from "../lib/swing/live.js";
+import { configFromQuery, rotationOptsFromQuery } from "../lib/swing/params.js";
+import { liveSignals, sessionFinal, nyClock } from "../lib/swing/live.js";
+import { rotationSignals } from "../lib/swing/rotation-live.js";
+import { align } from "../public/swing-momentum.js";
+import { getMembership } from "../lib/constituents.js";
 
 const PART_SIZE = 40;
 const SYMBOL_RE = /^[A-Z0-9.^-]{1,10}$/;
@@ -32,10 +41,7 @@ async function listMembers(key) {
 
 export default async function handler(req, res) {
   const q = req.query || {};
-  if (q.strategy === "momentum") {
-    res.status(400).json({ error: "The leaderboard strategy isn't covered by alerts yet. Pick dips, new highs or Bollinger." });
-    return;
-  }
+  if (q.strategy === "momentum") return leaderboard(q, res);
   const cfg = configFromQuery(q);
   let symbols, universe = null, part = 1, parts = 1;
   try {
@@ -87,4 +93,69 @@ export default async function handler(req, res) {
     holding: fresh.map((v) => v.holding).filter(Boolean),
     config: cfg, warnings, errors, generatedAt: now,
   });
+}
+
+// ---------------------------------------------------------------- the leaderboard
+const MEMBERSHIP_LISTS = ["sp500", "sp400", "sp600"];
+
+async function leaderboard(q, res) {
+  const o = rotationOptsFromQuery(q);
+  const key = String(q.universe || "sp500").toLowerCase();
+  try {
+    let members, former = [], name;
+    if (MEMBERSHIP_LISTS.includes(key)) { const m = await getMembership(key); members = m.members; former = m.former || []; name = m.index; }
+    else { const l = await listMembers(key); members = l.members; name = l.name; }
+
+    const spyBars = toDaily(await fetchChart("SPY", RANGE, "1d"));
+    const dates = spyBars.map((b) => b.date);
+    const start = dates[0];
+    // Former members only matter if they left during the window (the strategy may have held them).
+    const recentFormer = o.join ? former.filter((f) => f.removed && f.removed >= start) : [];
+    const list = [...members, ...recentFormer].filter((m) => SYMBOL_RE.test(m.symbol));
+    const results = await mapLimit(list.map((m) => m.symbol), 12, async (symbol) => {
+      const bars = toDaily(await fetchChart(symbol, RANGE, "1d"));
+      if (!bars.length) throw new Error("No prices");
+      const from = bars.map((b) => b.date);
+      const closes = align(from, bars.map((b) => b.c), dates);
+      let dv = null;
+      if (o.liquidTop > 0) {
+        const at = new Map(dates.map((d, i) => [d, i]));
+        const raw = new Array(dates.length).fill(0);
+        for (const b of bars) { const i = at.get(b.date); if (i != null) raw[i] = (b.c * (b.v || 0)) / 1e6; }
+        dv = new Array(dates.length).fill(null);
+        let sum = 0;
+        for (let i = 0; i < raw.length; i++) { sum += raw[i]; if (i >= 60) sum -= raw[i - 60]; if (i >= 59) dv[i] = sum / 60; }
+      }
+      return { closes, dv, lastDate: from[from.length - 1] };
+    });
+    const closes = new Map(), dvol = new Map(), errors = {};
+    results.forEach((r, i) => {
+      const sym = list[i].symbol;
+      if (!r.ok) { errors[sym] = String(r.error?.message || r.error); return; }
+      closes.set(sym, r.value.closes);
+      if (r.value.dv) dvol.set(sym, r.value.dv);
+    });
+    const opts = {
+      ...o,
+      joined: o.join ? new Map(list.filter((m) => m.added).map((m) => [m.symbol, m.added])) : null,
+      removed: o.join ? new Map(recentFormer.map((m) => [m.symbol, m.removed])) : null,
+      exclude: !o.join && former.length ? new Set(former.map((f) => f.symbol)) : null,
+      sectors: new Map(list.map((m) => [m.symbol, m.sector || ""])),
+      dvol: o.liquidTop > 0 ? dvol : null,
+    };
+    const sig = rotationSignals(dates, closes, spyBars.map((b) => b.c), opts);
+    const now = Math.floor(Date.now() / 1000);
+    const failed = Object.keys(errors).length;
+    res.setHeader("Cache-Control", failed > list.length / 10 ? "public, s-maxage=60" : "public, s-maxage=600, stale-while-revalidate=1800");
+    res.status(closes.size ? 200 : 502).json({
+      strategy: "momentum", universe: name, checked: closes.size, ...sig,
+      // The trades fill at the session's close, but they were decided on the previous close, so they are settled as soon as
+      // the session has opened. `today` (New York) tells a check whether `session` is today or an earlier day.
+      today: nyClock(now).date,
+      settings: o, errors, generatedAt: now,
+    });
+  } catch (e) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(502).json({ error: String(e?.message || e) });
+  }
 }
