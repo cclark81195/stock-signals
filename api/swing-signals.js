@@ -1,5 +1,5 @@
 // GET /api/swing-signals?universe=sp500|nasdaq100|sp400|sp600|dow|russell1000|russell3000|etfs[&part=1]&<Swing Lab settings>
-// GET /api/swing-signals?symbols=AAPL,MSFT,...&<Swing Lab settings>     (up to 40 symbols)
+// GET /api/swing-signals?symbols=AAPL,MSFT,...&<Swing Lab settings>     (up to 100 symbols)
 //
 // Live buy / sell alerts for one Swing Lab strategy, from the latest daily prices. The settings are the
 // same as /api/swing's (strategy, stopAtr, trend, mkt, rsiBuy, exitSma, hold, bbLen, bbK, bbEntry, bbExit,
@@ -8,8 +8,10 @@
 //   sells    the strategy holds the stock and its sell rule or time limit fired at the latest close
 //   stopped  the stop was hit during the latest session
 //   holding  what the strategy holds now, with each stop
-// `final` is false while today's session is still trading: the alerts then say what happens if the price
-// closes where it is now. Big lists come in parts of 40: ask for part=2, 3, ... while `nextPart` is set.
+// `final` is false while today's session is still trading: Yahoo's latest daily bar is then today's bar so far,
+// so the alerts say what happens if the price closes where it is now. Before the open the latest bar is the
+// previous close, `final` is true, and `buys` / `sells` are the trades the strategy makes at today's open.
+// Big lists come in parts of 100: ask for part=2, 3, ... while `nextPart` is set.
 //
 // strategy=momentum (the leaderboard, "hold the top-ranked stocks") takes the leaderboard settings instead:
 //   moScore=momentum|dip moEvery=month|week|day moN=20 moLook=12 moSkip=1 moBuf=0 moSec=0 moLiq=0 moStop=0 moVol=0 moJoin=1 mkt=0 slipBps=5
@@ -28,7 +30,7 @@ import { rotationSignals } from "../lib/swing/rotation-live.js";
 import { align } from "../public/swing-momentum.js";
 import { getMembership } from "../lib/constituents.js";
 
-const PART_SIZE = 40;
+const PART_SIZE = 100;
 const SYMBOL_RE = /^[A-Z0-9.^-]{1,10}$/;
 const RANGE = "2y"; // enough for the 200-day average and the strategy's open trade
 
@@ -69,7 +71,7 @@ export default async function handler(req, res) {
     try { marketOk = aboveSma200Map(toDaily(await fetchChart("SPY", RANGE, "1d"))); }
     catch { warnings.push("The market filter could not load SPY prices, so it was NOT applied."); }
   }
-  const results = await mapLimit(symbols, 8, async (symbol) => {
+  const results = await mapLimit(symbols, 10, async (symbol) => {
     const bars = toDaily(await fetchChart(symbol, RANGE, "1d"));
     if (bars.length < 260) throw new Error("Not enough price history");
     return liveSignals(symbol, bars, cfg, marketOk);

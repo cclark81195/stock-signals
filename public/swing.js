@@ -770,7 +770,7 @@ function alertLink() {
   const p = params(s);
   p.delete("years"); p.delete("dollars");
   const typed = s.symbols.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
-  if (typed.length) p.set("symbols", typed.slice(0, 40).join(",")); else p.set("universe", listKey());
+  if (typed.length) p.set("symbols", typed.slice(0, 100).join(",")); else p.set("universe", listKey());
   return `${location.origin}/api/swing-signals?${p}`;
 }
 $("sw-alert").addEventListener("click", () => {
