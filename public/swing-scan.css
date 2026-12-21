@@ -39,3 +39,8 @@
 .bal-svg .rib.dn { fill: var(--sell); opacity: 0.2; }
 .bal-svg .line.glow { filter: drop-shadow(0 0 4px var(--series-price)); }
 @media (prefers-reduced-motion: reduce) { .dt-tile .v .rl, .fx-sw .trk, .fx-sw .trk::after { transition: none; } }
+
+/* "Alerts for these settings" link box (Swing Lab) */
+.sw-alert-box { margin: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sw-alert-box .hint { flex-basis: 100%; margin: 0; }
+.sw-alert-box input { flex: 1 1 320px; min-width: 0; font: inherit; font-size: 13px; padding: 6px 8px; }

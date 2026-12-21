@@ -757,6 +757,34 @@ $("sw-run").addEventListener("click", () => run());
 $("sw-cancel").addEventListener("click", () => { sw.cancel = true; $("sw-status").textContent = "Stopping after the batches already running..."; });
 $("sw-retry").addEventListener("click", () => run([...new Set(sw.failed)]));
 $("sw-csv").addEventListener("click", csv);
+// "Alerts for these settings": the /api/swing-signals link for the strategy, its settings and the stock list on the form.
+function alertLink() {
+  const s = readForm();
+  if (s.strategy === "momentum") {
+    // The leaderboard ranks the whole stock list, so its link always names the list (typed symbols are not used).
+    const p = new URLSearchParams({ strategy: "momentum", universe: listKey(), moScore: s.moScore, moEvery: s.moEvery, moN: s.moN, moLook: s.moLook, moSkip: s.moSkip,
+      moBuf: s.moBuf || "0", moSec: s.moSec || "0", moLiq: s.moLiq || "0", moStop: s.moStop || "0", moVol: s.moVol ? "1" : "0", moJoin: s.moJoin ? "1" : "0",
+      mkt: s.mkt ? "1" : "0", slipBps: s.slipBps || "5" });
+    return `${location.origin}/api/swing-signals?${p}`;
+  }
+  const p = params(s);
+  p.delete("years"); p.delete("dollars");
+  const typed = s.symbols.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  if (typed.length) p.set("symbols", typed.slice(0, 100).join(",")); else p.set("universe", listKey());
+  return `${location.origin}/api/swing-signals?${p}`;
+}
+$("sw-alert").addEventListener("click", () => {
+  const box = $("sw-alert-box"), link = alertLink();
+  box.hidden = false;
+  $("sw-alert-link").value = link || "";
+  $("sw-alert-copy").disabled = !link;
+  $("sw-alert-note").textContent = readForm().strategy === "momentum" ? "The leaderboard's trades are decided on the previous close and made at the close of the rebalance day, so its alert comes that morning." : "";
+});
+$("sw-alert-copy").addEventListener("click", async () => {
+  const el = $("sw-alert-link");
+  try { await navigator.clipboard.writeText(el.value); $("sw-alert-note").textContent = "Copied."; }
+  catch { el.select(); $("sw-alert-note").textContent = "Select the link and copy it."; }
+});
 $("sw-rob-run").addEventListener("click", runRobustness);
 $("sw-min").addEventListener("change", () => { sw.limit = 50; renderStocks(); });
 $("sw-more").addEventListener("click", () => { sw.limit = 1000; renderStocks(); });
