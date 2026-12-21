@@ -757,6 +757,28 @@ $("sw-run").addEventListener("click", () => run());
 $("sw-cancel").addEventListener("click", () => { sw.cancel = true; $("sw-status").textContent = "Stopping after the batches already running..."; });
 $("sw-retry").addEventListener("click", () => run([...new Set(sw.failed)]));
 $("sw-csv").addEventListener("click", csv);
+// "Alerts for these settings": the /api/swing-signals link for the strategy, its settings and the stock list on the form.
+function alertLink() {
+  const s = readForm();
+  if (s.strategy === "momentum") return null;
+  const p = params(s);
+  p.delete("years"); p.delete("dollars");
+  const typed = s.symbols.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  if (typed.length) p.set("symbols", typed.slice(0, 40).join(",")); else p.set("universe", listKey());
+  return `${location.origin}/api/swing-signals?${p}`;
+}
+$("sw-alert").addEventListener("click", () => {
+  const box = $("sw-alert-box"), link = alertLink();
+  box.hidden = false;
+  $("sw-alert-link").value = link || "";
+  $("sw-alert-copy").disabled = !link;
+  $("sw-alert-note").textContent = link ? "" : "Alerts cover the dips, new highs and Bollinger strategies. The leaderboard isn't covered yet.";
+});
+$("sw-alert-copy").addEventListener("click", async () => {
+  const el = $("sw-alert-link");
+  try { await navigator.clipboard.writeText(el.value); $("sw-alert-note").textContent = "Copied."; }
+  catch { el.select(); $("sw-alert-note").textContent = "Select the link and copy it."; }
+});
 $("sw-rob-run").addEventListener("click", runRobustness);
 $("sw-min").addEventListener("change", () => { sw.limit = 50; renderStocks(); });
 $("sw-more").addEventListener("click", () => { sw.limit = 1000; renderStocks(); });

@@ -249,6 +249,12 @@
         <button type="button" id="sw-cancel" class="dt-mini" hidden>Stop</button>
         <button type="button" id="sw-retry" class="dt-mini" hidden>Retry failed</button>
         <button type="button" id="sw-csv" class="dt-mini" hidden>Download CSV</button>
+        <button type="button" id="sw-alert" class="dt-mini">Alerts for these settings</button>
+      </div>
+      <div class="sw-alert-box" id="sw-alert-box" hidden>
+        <p class="hint">The live buy and sell alerts for the strategy and stock list above, from the latest prices. Open it to see today's signals, or send it to Claude to get a message after each close when the strategy buys or sells. Research only: nothing is traded.</p>
+        <input id="sw-alert-link" type="text" readonly aria-label="Alert link" />
+        <button type="button" id="sw-alert-copy" class="dt-mini">Copy link</button> <span class="hint" id="sw-alert-note" role="status"></span>
       </div>
       <div class="dt-progress" id="sw-progress" hidden><div class="dt-bar"><span id="sw-bar"></span></div><span class="hint" id="sw-progress-text"></span></div>
       <p class="status" id="sw-status" role="status"></p>
