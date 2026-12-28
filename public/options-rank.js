@@ -1,6 +1,6 @@
 // Ranks option ideas across many stocks. The score measures how well a trade
 // matches the rules, NOT how likely it is to make money.
-//   indicators 40  how strong (or, for condors, how absent) the direction is
+//   outlook    40  how strong (or, for condors, how absent) the direction is
 //   price      25  how far implied volatility favors the side of the trade
 //   liquidity  20  tight bid-ask gaps
 //   odds       15  model chance of profit
@@ -15,13 +15,39 @@ const pc = (x) => `${Math.round(x * 100)}%`;
 
 /** Which screened stocks are worth fetching option chains for. rows: [{symbol, score, hv}] */
 export function shortlist(rows) {
-  const strong = rows.filter((r) => Math.abs(r.score) >= 4)
+  const strong = rows.filter((r) => Math.abs(r.score) >= 30)
     .sort((a, b) => Math.abs(b.score) - Math.abs(a.score) || (b.hv || 0) - (a.hv || 0))
     .slice(0, DEEP.directional);
-  const flat = rows.filter((r) => Math.abs(r.score) < 4)
+  const flat = rows.filter((r) => Math.abs(r.score) < 30)
     .sort((a, b) => (b.hv || 0) - (a.hv || 0))
     .slice(0, DEEP.neutral + (DEEP.directional - strong.length));
   return [...strong, ...flat];
+}
+
+const signed = (x) => `${x > 0 ? "+" : ""}${x}`;
+
+/** Plain-English reasons to buy or sell this idea, and the evidence pointing the other way. */
+export function explain(d, idea) {
+  const side = d.bias === "bearish" ? -1 : 1;
+  const reasons = [], against = [];
+  if (d.iv && d.hv) {
+    const price = `Options are pricing ${pc(d.iv)} yearly volatility against ${pc(d.hv)} the stock has actually shown (${(d.iv / d.hv).toFixed(2)}x)`;
+    reasons.push(d.vol === "rich" ? `${price}, so they are expensive. That favors being the seller.`
+      : d.vol === "cheap" ? `${price}, so they are cheap. That favors being the buyer.`
+      : `${price}, so they are fairly priced. A spread limits what you pay for time.`);
+  }
+  if (d.bias === "neutral") {
+    reasons.push(`The outlook is ${signed(d.score)} on a -100 to +100 scale, with no clear direction.`);
+    reasons.push(...d.factors.map((f) => f.text));
+  } else {
+    reasons.push(`The outlook is ${signed(d.score)} on a -100 to +100 scale (${d.bias}).`);
+    for (const f of d.factors) {
+      if (f.value * side > 0.15) reasons.push(f.text);
+      else if (f.value * side < -0.15) against.push(`Against the trade: ${f.text}`);
+    }
+  }
+  reasons.push(idea.why);
+  return { reasons, against };
 }
 
 /** The best idea for one analyzed stock, scored and explained. null when it doesn't qualify. */
@@ -38,7 +64,7 @@ export function rank(d, maxRisk = 0) {
   const ratio = d.iv / d.hv;
   const selling = idea.action === "SELL";
   const parts = {
-    direction: d.bias === "neutral" ? clamp((4 - Math.abs(d.score)) / 4) * 0.7 : Math.abs(d.score) / 10,
+    direction: d.bias === "neutral" ? clamp((30 - Math.abs(d.score)) / 30) * 0.7 : clamp(Math.abs(d.score) / 100),
     price: selling ? clamp((ratio - 1) / 0.5) : d.vol === "cheap" ? clamp((1 - ratio) / 0.3) : 0.3,
     liquidity: live ? clamp(1 - gap / 0.15) : 0.2,
     odds: idea.pop / 100,
@@ -47,23 +73,11 @@ export function rank(d, maxRisk = 0) {
   if (!beforeEarnings(idea)) points.earnings = -EARNINGS_PENALTY;
   const total = Math.max(0, Object.values(points).reduce((a, b) => a + b, 0));
 
-  const agree = d.indicators.filter((x) => x.vote === (d.score >= 0 ? 1 : -1)).map((x) => x.name.replace(/ \(.*/, ""));
-  const trend = d.spot >= d.s200 ? "above" : "below";
-  const reasons = [
-    d.bias === "neutral"
-      ? `The indicator score is ${d.score > 0 ? "+" : ""}${d.score} of 10, so there is no clear direction. The trade profits if the stock stays in a range.`
-      : `The indicator score is ${d.score > 0 ? "+" : ""}${d.score} of 10 (${d.bias}). Agreeing: ${agree.join(", ")}.`,
-    `The stock is ${trend} its 200-day average ($${d.s200.toFixed(2)}).`,
-    `Implied volatility is ${pc(d.iv)} against ${pc(d.hv)} realized (${ratio.toFixed(2)}x), so options look ${d.vol === "rich" ? "expensive, which favors selling" : d.vol === "cheap" ? "cheap, which favors buying" : "fairly priced, so a spread limits what you pay for time"}.`,
-    live ? `Quotes are ${gap <= 0.05 ? "tight" : "usable"}: the average bid-ask gap is ${pc(gap)}.` : "There is no live bid-ask right now, so treat the price as approximate.",
-    idea.why,
-  ];
+  const { reasons, against } = explain(d, idea);
+  reasons.push(live ? `Quotes are ${gap <= 0.05 ? "tight" : "usable"}: the average bid-ask gap is ${pc(gap)}.` : "There is no live bid-ask right now, so treat the price as approximate.");
   const risks = [];
   if (!beforeEarnings(idea)) risks.push(`Earnings are expected ${new Date(d.earnings * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}, before this expires. The stock can jump past your strikes, and option prices usually drop right after.`);
-  const against = d.indicators.filter((x) => x.vote === (d.score >= 0 ? -1 : 1)).map((x) => x.name.replace(/ \(.*/, ""));
-  if (d.bias !== "neutral" && against.length) risks.push(`Disagreeing indicators: ${against.join(", ")}.`);
-  if (d.bias === "bullish" && trend === "below") risks.push("The long-term trend still points down.");
-  if (d.bias === "bearish" && trend === "above") risks.push("The long-term trend still points up.");
+  risks.push(...against);
   if (!d.earningsKnown) risks.push("The earnings date could not be loaded. Check it before trading.");
   risks.push(`Worst case is losing $${idea.maxLoss.toLocaleString("en-US")} per contract.`);
   return { total, points, reasons, risks, idea };

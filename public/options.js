@@ -2,7 +2,7 @@
 import { payoff } from "./options-math.js";
 import { analyze, valueAt } from "./options-breakeven.js";
 import { scanTop } from "./options-top.js";
-import { shortlist, pickTop, POINTS } from "./options-rank.js";
+import { shortlist, pickTop, explain, POINTS } from "./options-rank.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -150,11 +150,19 @@ function renderCompare() {
   $("op-compare").innerHTML = results.length < 2 ? "" : results.map((d, i) => d.error
     ? `<p class="op-warn"><strong>${esc(d.symbol)}:</strong> ${esc(d.error)}</p>`
     : `<button type="button" class="op-pick" data-i="${i}" aria-pressed="${i === selected}">
-        <strong>${esc(d.symbol)}</strong> ${usd(d.spot, 2)} <span class="badge ${d.verdict}">${d.verdict}</span>
+        <strong>${esc(d.symbol)}</strong> ${usd(d.spot, 2)} ${lean(d)}
         <span>${d.bias}, options ${VOL[d.vol]}: ${d.ideas[0] ? esc(d.ideas[0].name) + (d.ideas[0].fits ? "" : " (over your limit)") : "no trade"}</span></button>`).join("");
 }
 
 const legLine = (l, idea) => `<li><span class="${l.qty > 0 ? "op-buy" : "op-sell"}">${l.qty > 0 ? "BUY" : "SELL"} to open</span> 1 ${usd(l.strike, l.strike % 1 ? 2 : 0)} ${l.type}, ${day(idea.expiry)}, about ${usd(l.price, 2)}</li>`;
+
+const lean = (d) => `<span class="badge ${d.bias === "bullish" ? "BUY" : d.bias === "bearish" ? "SELL" : "HOLD"}">${d.bias.toUpperCase()} ${d.score > 0 ? "+" : ""}${d.score}</span>`;
+
+function reasonsFor(d, idea) {
+  const { reasons, against } = explain(d, idea);
+  const list = (a) => `<ul class="op-levels">${a.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`;
+  return `<p><strong>Why ${idea.action.toLowerCase()}</strong></p>${list(reasons)}` + (against.length ? `<p><strong>What could go wrong</strong></p>${list(against)}` : "");
+}
 
 function ideaCard(idea, d, i) {
   const legs = idea.name.startsWith("Covered call") ? [{ type: "stock", qty: 1, price: d.spot }, ...idea.legs] : idea.legs;
@@ -170,7 +178,7 @@ function ideaCard(idea, d, i) {
       ${idea.collateral ? `<div><dt>Cash set aside</dt><dd>${usd(idea.collateral)}</dd></div>` : ""}
     </dl>
     <div class="op-fig">${payoffSvg(legs, d.spot)}</div>
-    <p><strong>Why:</strong> ${esc(idea.why)}</p><p><strong>Exit plan:</strong> ${esc(idea.exit)}</p>
+    ${reasonsFor(d, idea)}<p><strong>Exit plan:</strong> ${esc(idea.exit)}</p>
     ${idea.warnings.map((w) => `<p class="op-warn">${esc(w)}</p>`).join("")}
     <details class="op-bewrap"><summary>Break-even analysis and forecast</summary>${beBox({ legs, spot: d.spot, days: idea.days, vol: d.iv })}</details>
   </article>`;
@@ -192,8 +200,9 @@ function renderDetail() {
   const closed = d.marketState && d.marketState !== "REGULAR";
   $("op-detail").innerHTML = `
     <article class="op-card">
-      <div class="op-row"><h2>${esc(d.symbol)} <span class="op-lvl">${esc(d.name)}</span></h2><span class="badge ${d.verdict}">${d.verdict} ${d.score > 0 ? "+" : ""}${d.score}</span></div>
-      <p>Direction is <strong>${d.bias}</strong> and options are <strong>${VOL[d.vol]}</strong>.</p>
+      <div class="op-row"><h2>${esc(d.symbol)} <span class="op-lvl">${esc(d.name)}</span></h2>${lean(d)}</div>
+      <p>Outlook is <strong>${d.bias}</strong> and options are <strong>${VOL[d.vol]}</strong>.</p>
+      <ul class="op-levels">${d.factors.map((f) => `<li><span class="${f.value > 0.15 ? "op-buy" : f.value < -0.15 ? "op-sell" : "op-lvl"}">${f.value > 0.15 ? "Bullish" : f.value < -0.15 ? "Bearish" : "Neutral"}</span>: ${esc(f.text)}</li>`).join("")}</ul>
       <dl class="op-stats">
         <div><dt>Price</dt><dd>${usd(d.spot, 2)}</dd></div>
         <div><dt>Implied volatility</dt><dd>${pct(d.iv)}</dd></div>
@@ -274,7 +283,7 @@ $("op-form").addEventListener("submit", async (e) => {
 });
 
 // ---- top 10 -------------------------------------------------------------------------
-const LABELS = { direction: "Indicators", price: "Option price", liquidity: "Liquidity", odds: "Odds", earnings: "Earnings penalty" };
+const LABELS = { direction: "Outlook", price: "Option price", liquidity: "Liquidity", odds: "Odds", earnings: "Earnings penalty" };
 
 function topCard(p, i) {
   const x = p.idea;
@@ -290,7 +299,7 @@ function topCard(p, i) {
       <div><dt>Model chance of profit</dt><dd>${x.pop}%</dd></div>
       ${x.collateral ? `<div><dt>Cash set aside</dt><dd>${usd(x.collateral)}</dd></div>` : ""}
     </dl>
-    <p><strong>Why this pick</strong></p><ul class="op-levels">${p.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    <p><strong>Why ${x.action.toLowerCase()}</strong></p><ul class="op-levels">${p.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
     <p><strong>What could go wrong</strong></p><ul class="op-levels">${p.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
     <p class="op-ex">Score: ${Object.entries(p.points).map(([k, v]) => (POINTS[k] ? `${LABELS[k]} ${v}/${POINTS[k]}` : `${LABELS[k]} ${v}`)).join(", ")}.</p>
     <p><strong>Exit plan:</strong> ${esc(x.exit)}</p>

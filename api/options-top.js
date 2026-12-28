@@ -1,8 +1,8 @@
 // The two halves of the Options page's "Top 10" scan of the S&P 500. Places no orders.
-// GET /api/options-top?part=1                        screen 100 stocks on indicators and volatility
+// GET /api/options-top?part=1                        screen 100 stocks on price behavior and volatility
 // GET /api/options-top?symbols=AAPL,MSFT[&maxRisk=]  check option chains for up to 5 of them
 import { fetchChart, mapLimit } from "../lib/yahoo.js";
-import { evaluate } from "../lib/indicators.js";
+import { outlook } from "../lib/options/outlook.js";
 import { getConstituents } from "../lib/constituents.js";
 import { realizedVol } from "../public/options-math.js";
 import { analyzeSymbol } from "../lib/options/analyze.js";
@@ -32,10 +32,12 @@ export default async function handler(req, res) {
     const parts = Math.ceil(members.length / PART);
     const part = Math.min(parts, Math.max(1, parseInt(q.part, 10) || 1));
     const slice = members.slice((part - 1) * PART, part * PART);
+    const market = (await fetchChart("SPY", "1y", "1d")).close;
     const results = await mapLimit(slice, 10, async (m) => {
-      const bars = await fetchChart(m.symbol.replace(".", "-"), "2y", "1d");
-      const ev = evaluate(bars);
-      return ev && { symbol: m.symbol, sector: m.sector, score: ev.score, hv: Math.max(realizedVol(bars.close, 20) || 0, realizedVol(bars.close, 60) || 0) };
+      const { close } = await fetchChart(m.symbol.replace(".", "-"), "1y", "1d");
+      if (close.length < 130) return null;
+      const hv = Math.max(realizedVol(close, 20) || 0, realizedVol(close, 60) || 0);
+      return { symbol: m.symbol, sector: m.sector, score: outlook({ close, market, vol: hv }).score, hv };
     });
     const rows = results.filter((r) => r.ok && r.value).map((r) => r.value);
     const failed = results.filter((r) => !r.ok).length;
