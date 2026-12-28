@@ -318,7 +318,7 @@ $("top-go").addEventListener("click", async () => {
     $("top-status").textContent = "";
     $("top-list").innerHTML =
       `<p class="op-intro">Screened ${r.screened} of ${r.total} S&amp;P 500 stocks, checked option prices for ${r.checked}, and ${r.qualified} had a qualifying trade. Scanned ${when}.</p>` +
-      (r.errors + r.skipped ? `<p class="op-warn">${r.skipped + r.errors} stocks could not be loaded, so the list may be incomplete. Try again in a few minutes.</p>` : "") +
+      (r.errors + r.skipped ? `<p class="op-warn">${r.skipped + r.errors} stock${r.skipped + r.errors === 1 ? "" : "s"} could not be loaded, so the list may be incomplete. Try again in a few minutes.</p>` : "") +
       (closed ? `<p class="op-warn">The market is closed. Run this again after the open before acting.</p>` : "") +
       (r.picks.length < 10 ? `<p class="op-warn">Only ${r.picks.length} trades met the rules${$("top-risk").value ? " and your loss limit" : ""}.</p>` : "") +
       r.picks.map(topCard).join("");
