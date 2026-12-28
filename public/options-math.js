@@ -1,4 +1,4 @@
-// Option pricing math shared by the API, the Options page and the tests.
+// Option pricing math shared by the API, the Options page (in the browser) and the tests.
 // Black-Scholes (European, no dividends). US stock options are American-style, so
 // treat every number here as a close estimate, not an exact value.
 export const RATE = 0.04; // assumed risk-free rate; change here if rates move a lot

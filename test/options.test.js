@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { price, greeks, impliedVol, probAbove, payoff } from "../lib/options/math.js";
+import { price, greeks, impliedVol, probAbove, payoff } from "../public/options-math.js";
+import { analyze } from "../public/options-breakeven.js";
 import { bias, volState, metrics, enrich, recommend } from "../lib/options/engine.js";
 
 const close = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -60,4 +61,21 @@ test("risk limit, earnings warning, covered call and illiquid chains", () => {
   assert.ok(cc.maxLoss > 8000 && cc.maxProfit > 0 && cc.cost < 0);
   const thin = (c) => ({ ...c, calls: c.calls.map((x) => ({ ...x, liquid: false })), puts: c.puts.map((x) => ({ ...x, liquid: false })) });
   assert.equal(run({ chains: { short: thin(chains.short), long: thin(chains.long) } }).ideas.length, 0);
+});
+
+test("break-even analysis: cost, required move, fees and forecast", () => {
+  const a = analyze({ legs: [{ type: "call", qty: 1, strike: 100, price: 5, iv: 0.3, bid: 4.9, ask: 5.1 }], spot: 100, days: 60, vol: 0.3, contracts: 2, fee: 1 });
+  assert.deepEqual([a.premium, a.fees, a.total, a.maxLoss, a.maxProfit], [1000, 2, 1002, 1002, null]);
+  close(a.natural, 1020);
+  close(a.breakevens[0].price, 105.01, 0.001);
+  close(a.breakevens[0].pct, 5.01, 0.001);
+  assert.equal(a.breakevens[0].cushion, false);
+  close(a.targets.find((t) => t.label === "Double your money").price, 110.02, 0.001);
+  const flat = a.forecast.find((f) => f.pct === 0);
+  assert.ok(flat.today > flat.half && flat.half > flat.expiry); // time decay
+  const spread = analyze({ legs: [{ type: "put", qty: -1, strike: 95, price: 2 }, { type: "put", qty: 1, strike: 90, price: 0.8 }], spot: 100, days: 35, vol: 0.3 });
+  assert.deepEqual([Math.round(spread.total), Math.round(spread.maxLoss), Math.round(spread.maxProfit)], [-120, 380, 120]);
+  assert.equal(spread.breakevens[0].cushion, true);
+  assert.equal(spread.breakevens[0].direction, "fall");
+  assert.equal(analyze({ legs: [{ type: "call", qty: -1, strike: 105, price: 2 }], spot: 100, days: 30, vol: 0.3 }).maxLoss, null);
 });

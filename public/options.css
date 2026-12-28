@@ -48,3 +48,12 @@
   .op-form .op-check { padding-bottom: 12px; }
   .op-go { padding: 11px 22px; }
 }
+.op-bewrap summary { cursor: pointer; font-weight: 700; color: var(--accent); padding: 8px 0; }
+.op-be-in { display: flex; gap: 8px; margin: 8px 0; }
+.op-be-in label { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-2); }
+.op-be-in input, .op-be-in select { width: 100%; min-width: 0; padding: 9px 10px; font-size: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.op-cost td:last-child, .op-cost th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.op-levels { padding-left: 18px; margin: 6px 0; }
+.op-levels li { margin-bottom: 6px; }
+.op-be small { color: var(--muted); }
+.op-be tr.be-row { background: var(--hold-bg); }

@@ -4,7 +4,7 @@
 // Cached at Vercel's edge for 5 minutes. Places no orders.
 import { fetchChart, fetchEvents, fetchOptions } from "../lib/yahoo.js";
 import { evaluate, MIN_BARS } from "../lib/indicators.js";
-import { realizedVol } from "../lib/options/math.js";
+import { realizedVol } from "../public/options-math.js";
 import { atmIv, enrich, pickExpiry, recommend } from "../lib/options/engine.js";
 
 export default async function handler(req, res) {

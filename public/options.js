@@ -1,4 +1,7 @@
-// Options page: guide payoff pictures and the option chain analyzer.
+// Options page: guide payoff pictures, the option chain analyzer and break-even analysis.
+import { payoff } from "./options-math.js";
+import { analyze, valueAt } from "./options-breakeven.js";
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (x, d = 0) => (x == null ? "-" : `${x < 0 ? "-" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`);
@@ -6,10 +9,7 @@ const pct = (x) => (x == null ? "-" : `${Math.round(x * 100)}%`);
 const day = (t) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 // ---- payoff picture ------------------------------------------------------------
-const value = (legs, s) => legs.reduce((a, l) => {
-  const v = l.type === "stock" ? s : Math.max(0, l.type === "call" ? s - l.strike : l.strike - s);
-  return a + l.qty * (v - l.price) * 100;
-}, 0);
+const value = (legs, s) => payoff(legs, s) * 100;
 
 function payoffSvg(legs, spot) {
   const ks = legs.filter((l) => l.type !== "stock").map((l) => l.strike);
@@ -26,6 +26,96 @@ function payoffSvg(legs, spot) {
     <line x1="${X(spot)}" x2="${X(spot)}" y1="8" y2="130" stroke="var(--muted)" stroke-dasharray="3 3"/>
     <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
     <text x="8" y="11">${usd(top)}</text><text x="8" y="${Y(bot) + 14}">${usd(bot)}</text>${labels}</svg>`;
+}
+
+// ---- break-even analysis -------------------------------------------------------
+const signed = (x) => `${x > 0 ? "+" : x < 0 ? "-" : ""}${usd(Math.abs(x))}`;
+const pc = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}%`;
+let trades = []; // what each analysis box on screen is about
+
+const beBox = (trade) => {
+  const i = trades.push(trade) - 1;
+  return `<div class="op-be" data-t="${i}">
+    <div class="op-be-in">
+      <label>Contracts<input type="number" class="be-n" min="1" step="1" value="1" inputmode="numeric" /></label>
+      <label>Fee per contract ($)<input type="number" class="be-fee" min="0" step="0.01" value="0" inputmode="decimal" /></label>
+    </div>
+    <div class="be-out"></div>
+    <div class="op-be-in">
+      <label>What if the stock is at ($)<input type="number" class="be-price" min="0" step="0.5" value="${trade.spot.toFixed(2)}" inputmode="decimal" /></label>
+      <label>Days from now<input type="number" class="be-day" min="0" max="${trade.days}" step="1" value="${Math.round(trade.days / 2)}" inputmode="numeric" /></label>
+    </div>
+    <p class="be-what"></p>
+  </div>`;
+};
+
+function beText(b, t) {
+  const where = b.cushion
+    ? `It can ${b.direction} <strong>${usd(Math.abs(b.change), 2)} (${Math.abs(b.pct).toFixed(1)}%)</strong> and you still break even at ${usd(b.price, 2)}.`
+    : `The stock must <strong>${b.direction} ${usd(Math.abs(b.change), 2)} (${pc(b.pct)})</strong> to ${usd(b.price, 2)}.`;
+  const pace = b.cushion ? "" : ` About ${usd(b.perDay, 2)} a day over ${t.days} days.`;
+  return `<li>${where} That distance is ${b.ofExpected.toFixed(2)}x the expected move.${pace}</li>`;
+}
+
+function renderBe(box) {
+  const t = trades[box.dataset.t];
+  const num = (c) => Number(box.querySelector(c).value) || 0;
+  const a = analyze({ ...t, contracts: num(".be-n"), fee: num(".be-fee") });
+  const lines = t.legs.map((l) => l.type === "stock"
+    ? `<tr><td>${100 * a.contracts} shares you own, valued at ${usd(l.price, 2)}</td><td>${usd(l.price * 100 * a.contracts)}</td></tr>`
+    : `<tr><td>${l.qty > 0 ? "Buy" : "Sell"} ${a.contracts} x ${l.strike} ${l.type} at ${usd(l.price, 2)}</td><td>${signed(l.qty * l.price * 100 * a.contracts)}</td></tr>`).join("");
+  box.querySelector(".be-out").innerHTML = `
+    <table class="op-table op-cost">${lines}
+      <tr><td>Fees to open</td><td>${usd(a.fees, 2)}</td></tr>
+      <tr><th>${a.shares ? "Shares minus premium, plus fees" : a.total >= 0 ? "Total cost to open" : "Net cash you receive"}</th><th>${usd(Math.abs(a.total), 2)}</th></tr>
+      <tr><td>Most you can lose</td><td>${a.maxLoss == null ? "No limit" : usd(a.maxLoss)}</td></tr>
+      <tr><td>Most you can make</td><td>${a.maxProfit == null ? "No limit" : usd(a.maxProfit)}</td></tr>
+      ${a.natural == null ? "" : `<tr><td>Premium if filled at the worst quote (${a.natural >= 0 ? "paid" : "received"})</td><td>${usd(Math.abs(a.natural))}</td></tr>`}
+    </table>
+    <p><strong>To break even at expiration</strong> (model chance of profit ${a.pop}%):</p>
+    <ul class="op-levels">${a.breakevens.map((b) => beText(b, t)).join("") || "<li>No break-even price at these quotes.</li>"}</ul>
+    ${a.targets.length ? `<p><strong>Price targets at expiration:</strong> ${a.targets.map((x) => `${x.label}: ${usd(x.price, 2)} (${pc(x.pct)})`).join("; ")}.</p>` : ""}
+    <p><strong>Forecast</strong>, profit or loss. Expected move: &plusmn;${usd(a.expectedMove, 2)}.</p>
+    <div class="op-scroll"><table class="op-table"><tr><th>Stock price</th><th>Today</th><th>In ${a.halfDays} days</th><th>Expiry</th></tr>${a.forecast.map((f) => `<tr${f.isBreakeven ? ' class="be-row"' : ""}><td>${usd(f.price, 2)} <small>${pc(f.pct)}</small></td>${[f.today, f.half, f.expiry].map((v) => `<td class="${Math.round(v) > 0 ? "pos" : Math.round(v) < 0 ? "neg" : ""}">${signed(Math.round(v))}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  renderWhatIf(box);
+}
+
+function renderWhatIf(box) {
+  const t = trades[box.dataset.t];
+  const s = Number(box.querySelector(".be-price").value);
+  const d = Math.min(t.days, Math.max(0, Number(box.querySelector(".be-day").value) || 0));
+  const n = Math.max(1, Math.floor(Number(box.querySelector(".be-n").value)) || 1);
+  const fees = (Number(box.querySelector(".be-fee").value) || 0) * t.legs.filter((l) => l.type !== "stock").length * n;
+  const out = box.querySelector(".be-what");
+  if (!(s > 0)) { out.textContent = "Type a stock price."; return; }
+  const v = Math.round(valueAt(t.legs, s, t.days - d, t.vol) * 100 * n - fees);
+  out.innerHTML = `Estimated profit or loss: <strong class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${signed(v)}</strong>. Estimates before expiration assume implied volatility stays the same.`;
+}
+
+document.addEventListener("input", (e) => {
+  const box = e.target.closest(".op-be");
+  if (!box) return;
+  if (e.target.matches(".be-n, .be-fee")) renderBe(box); else renderWhatIf(box);
+});
+
+// "Any contract" calculator: buy or sell one contract from the chain on screen
+function customTrade(d) {
+  const side = $("c-side").value, type = $("c-type").value, strike = Number($("c-strike").value);
+  const c = d.chain[type === "call" ? "calls" : "puts"].find((x) => x.strike === strike);
+  const out = $("c-out");
+  if (!c || !c.mid) { out.innerHTML = "<p>No price for that contract.</p>"; return; }
+  const qty = side === "buy" ? 1 : -1;
+  const days = Math.max(1, Math.round((d.viewExpiry + 75600 - d.generatedAt) / 86400));
+  trades = trades.slice(0, d.ideas.length);
+  out.innerHTML = (qty < 0 && type === "call" ? `<p class="op-warn">Selling a call without owning 100 shares has unlimited risk.</p>` : "") +
+    beBox({ spot: d.spot, days, vol: c.iv || d.iv, legs: [{ type, qty, strike, price: c.mid, iv: c.iv || d.iv, bid: c.live ? c.bid : null, ask: c.live ? c.ask : null }] });
+  renderBe(out.querySelector(".op-be"));
+}
+
+function strikeOptions(d) {
+  const rows = d.chain[$("c-type").value === "call" ? "calls" : "puts"].filter((c) => c.mid);
+  const near = rows.reduce((a, c) => (!a || Math.abs(c.strike - d.spot) < Math.abs(a.strike - d.spot) ? c : a), null);
+  $("c-strike").innerHTML = rows.map((c) => `<option value="${c.strike}"${c === near ? " selected" : ""}>${c.strike} at ${usd(c.mid, 2)}</option>`).join("");
 }
 
 // ---- tabs ------------------------------------------------------------------------
@@ -81,6 +171,7 @@ function ideaCard(idea, d, i) {
     <div class="op-fig">${payoffSvg(legs, d.spot)}</div>
     <p><strong>Why:</strong> ${esc(idea.why)}</p><p><strong>Exit plan:</strong> ${esc(idea.exit)}</p>
     ${idea.warnings.map((w) => `<p class="op-warn">${esc(w)}</p>`).join("")}
+    <details class="op-bewrap"><summary>Break-even analysis and forecast</summary>${beBox({ legs, spot: d.spot, days: idea.days, vol: d.iv })}</details>
   </article>`;
 }
 
@@ -95,6 +186,7 @@ function chainTable(rows, type, spot) {
 
 function renderDetail() {
   const d = results[selected];
+  trades = [];
   if (!d) { $("op-detail").innerHTML = ""; return; }
   if (d.error) { $("op-detail").innerHTML = `<p class="op-warn"><strong>${esc(d.symbol)}:</strong> ${esc(d.error)}</p>`; return; }
   const closed = d.marketState && d.marketState !== "REGULAR";
@@ -113,18 +205,40 @@ function renderDetail() {
     </article>
     ${d.none ? `<article class="op-card"><h3>${esc(d.none)}</h3></article>` : d.ideas.map((x, i) => ideaCard(x, d, i)).join("")}
     <article class="op-card">
+      <h3>Break-even for any contract</h3>
+      <p class="op-ex">Pick any contract near the price, for the expiration chosen under Option chain.</p>
+      <div class="op-be-in">
+        <label>Side<select id="c-side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+        <label>Type<select id="c-type"><option value="call">Call</option><option value="put">Put</option></select></label>
+        <label>Strike<select id="c-strike"></select></label>
+      </div>
+      <div id="c-out"></div>
+    </article>
+    <article class="op-card">
       <div class="op-row"><h3>Option chain</h3><select id="f-expiry" aria-label="Expiration">${d.expirations.map((e) => `<option value="${e}"${e === d.viewExpiry ? " selected" : ""}>${day(e + 75600)}</option>`).join("")}</select></div>
       <p><strong>Calls</strong></p>${chainTable(d.chain.calls, "call", d.spot)}
       <p><strong>Puts</strong></p>${chainTable(d.chain.puts, "put", d.spot)}
     </article>`;
+  $("op-detail").querySelectorAll(".op-be").forEach(renderBe);
+  strikeOptions(d);
+  customTrade(d);
+  $("c-side").addEventListener("change", () => customTrade(d));
+  $("c-type").addEventListener("change", () => { strikeOptions(d); customTrade(d); });
+  $("c-strike").addEventListener("change", () => customTrade(d));
   $("f-expiry").addEventListener("change", async (e) => {
     const mine = run, i = selected;
     $("op-status").textContent = "Loading that expiration...";
     try {
+      const keep = [$("c-side").value, $("c-type").value];
       const next = await load(d.symbol, e.target.value);
       if (mine !== run) return;
       results[i] = next;
-      if (selected === i) renderDetail();
+      if (selected === i) {
+        renderDetail();
+        [$("c-side").value, $("c-type").value] = keep;
+        strikeOptions(next);
+        customTrade(next);
+      }
       $("op-status").textContent = "";
     } catch (err) { $("op-status").textContent = err.message; }
   });
