@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Options - Index Signal Scanner</title>
+  <meta name="description" content="Options guide and option chain analyzer with rule-based trade ideas. Places no orders." />
+  <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="logo" src="logo.png" width="76" height="56" alt="FFS Global" />
+      <span>Options</span>
+    </div>
+    <nav class="index-tabs" role="tablist" aria-label="Options sections">
+      <button role="tab" id="tab-analyze" aria-selected="true" aria-controls="p-analyze">Analyzer</button>
+      <button role="tab" id="tab-guide" aria-selected="false" aria-controls="p-guide">Guide</button>
+    </nav>
+  </header>
+
+  <main class="op-main">
+    <section id="p-analyze" role="tabpanel" aria-labelledby="tab-analyze">
+      <form class="op-form" id="op-form" autocomplete="off">
+        <label class="op-wide">Tickers (up to 8)
+          <input id="f-symbols" type="text" placeholder="AAPL, MSFT, NVDA" autocapitalize="characters" spellcheck="false" required />
+        </label>
+        <label>Most I can lose per trade ($)
+          <input id="f-risk" type="number" min="0" step="25" placeholder="No limit" inputmode="numeric" />
+        </label>
+        <label class="op-check"><input type="checkbox" id="f-owns" /> I own 100+ shares</label>
+        <button class="op-go" type="submit">Analyze</button>
+      </form>
+      <p class="status" id="op-status" role="status"></p>
+      <div id="op-compare"></div>
+      <div id="op-detail"></div>
+      <details class="op-sec"><summary>How ideas are picked</summary><div class="op-body">
+        <p><strong>Direction</strong> comes from the scanner's ten-indicator score: +4 or more is bullish, -4 or less bearish, anything between is neutral.</p>
+        <p><strong>Price of options:</strong> implied volatility is divided by the larger of the 20-day and 60-day realized volatility. 1.20 or more is "rich" (favor selling), 0.95 or less is "cheap" (favor buying), otherwise "fair" (spreads).</p>
+        <p><strong>Contracts</strong> are chosen by delta, need open interest of 100+ and a bid-ask gap of 15% or less. <strong>Chance of profit</strong> is a model estimate at expiration that ignores early exits and fees; it is not a track record. These rules have not been backtested.</p>
+      </div></details>
+    </section>
+
+    <section id="p-guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
+      <p class="op-intro">Examples use a made-up $100 stock and round prices. Each figure shows profit or loss per contract at expiration, before fees. "Level" is the Robinhood approval level.</p>
+<details class="op-sec" id="g-start" open><summary>1. The basics</summary><div class="op-body">
+<p>An option is a contract on 100 shares. A <strong>call</strong> is the right to buy them at the <strong>strike</strong> price; a <strong>put</strong> is the right to sell them. The right ends on the <strong>expiration</strong> date. The price of the contract is the <strong>premium</strong>, quoted per share, so a $2.40 option costs $240.</p>
+<p>There are four basic positions:</p>
+<table class="op-table"><tr><th></th><th>You want</th><th>Most you lose</th></tr>
+<tr><td>Buy a call</td><td>Stock up, quickly</td><td>Premium paid</td></tr>
+<tr><td>Buy a put</td><td>Stock down, quickly</td><td>Premium paid</td></tr>
+<tr><td>Sell a call</td><td>Stock flat or down</td><td>No limit, unless you own the shares</td></tr>
+<tr><td>Sell a put</td><td>Stock flat or up</td><td>Strike minus premium, x 100</td></tr></table>
+<p><strong>Buyers</strong> pay premium and have rights. <strong>Sellers</strong> collect premium and have obligations.</p>
+<p><strong>In the money (ITM):</strong> a call below the stock price, or a put above it. <strong>At the money (ATM):</strong> strike near the price. <strong>Out of the money (OTM):</strong> no exercise value yet.</p></div></details>
+<details class="op-sec" id="g-price"><summary>2. What an option is worth</summary><div class="op-body">
+<p>Premium = <strong>intrinsic value</strong> (how far in the money) + <strong>time value</strong> (everything else). With a stock at $100, a $95 call priced at $7.00 has $5 intrinsic and $2 time value. All time value is gone at expiration.</p>
+<p>So a buyer can be right on direction and still lose: the stock has to move <em>far enough</em>, <em>soon enough</em>.</p></div></details>
+<details class="op-sec" id="g-greeks"><summary>3. The Greeks</summary><div class="op-body">
+<table class="op-table"><tr><th>Greek</th><th>Measures</th><th>How to use it</th></tr>
+<tr><td>Delta</td><td>Price change for a $1 stock move</td><td>0.30 delta gains about $30 per contract on a $1 rise. It is also a rough chance of finishing ITM.</td></tr>
+<tr><td>Gamma</td><td>How fast delta changes</td><td>Highest near the money close to expiration, where positions swing violently.</td></tr>
+<tr><td>Theta</td><td>Value lost per day</td><td>Costs buyers, pays sellers. It speeds up in the last 30-45 days.</td></tr>
+<tr><td>Vega</td><td>Change per 1 point of implied volatility</td><td>Longer-dated options have more. Buyers want IV to rise, sellers want it to fall.</td></tr></table></div></details>
+<details class="op-sec" id="g-iv"><summary>4. Implied volatility (the part most people skip)</summary><div class="op-body">
+<p><strong>Implied volatility (IV)</strong> is the size of move the option price is assuming, as a yearly percentage. <strong>Realized volatility</strong> is how much the stock actually moved.</p>
+<ul><li><strong>IV well above realized:</strong> options are expensive. This favors selling premium.</li>
+<li><strong>IV below realized:</strong> options are cheap. This favors buying.</li></ul>
+<p><strong>Expected move</strong> is roughly price x IV x &radic;(days / 365). A $100 stock at 40% IV over 30 days: about &plusmn;$11.50. That is one standard deviation, so it ends outside that range about a third of the time.</p>
+<p><strong>IV crush:</strong> IV climbs into earnings and drops right after. You can guess the direction correctly and still lose on a long option.</p></div></details>
+<details class="op-sec" id="g-buy"><summary>5. Buying options</summary><div class="op-body"><article class="op-strat"><h3>Long call <span class="op-lvl">Level 2</span></h3>
+<p><strong>Use it when:</strong> you expect a solid rise within weeks and IV is low.</p><p><strong>Build it:</strong> Buy 1 call, 45-90 days out, delta 0.55-0.70.</p><p class="op-ex"><strong>Example:</strong> Stock $100. Buy the $100 call for $5.00 ($500).</p><figure class="op-fig" data-legs='[{"type":"call","qty":1,"strike":100,"price":5}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>No limit</dd></div><div><dt>Max loss</dt><dd>$500</dd></div><div><dt>Breakeven</dt><dd>$105</dd></div></dl>
+<p><strong>Manage it:</strong> Take +50% to +100%. Cut at -50%. Exit with 21+ days left.</p></article><article class="op-strat"><h3>Long put <span class="op-lvl">Level 2</span></h3>
+<p><strong>Use it when:</strong> you expect a solid fall, or want to hedge.</p><p><strong>Build it:</strong> Buy 1 put, 45-90 days out, delta 0.55-0.70.</p><p class="op-ex"><strong>Example:</strong> Stock $100. Buy the $100 put for $5.00.</p><figure class="op-fig" data-legs='[{"type":"put","qty":1,"strike":100,"price":5}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$9,500 (stock to zero)</dd></div><div><dt>Max loss</dt><dd>$500</dd></div><div><dt>Breakeven</dt><dd>$95</dd></div></dl>
+<p><strong>Manage it:</strong> Same rules as the long call.</p></article><p><strong>LEAPS</strong> are options more than a year out. A deep ITM LEAPS call (delta 0.80) behaves much like stock for less money, but can still go to zero.</p><p class="op-warn">Cheap far-OTM and same-day (0DTE) options look like bargains. Most expire worthless.</p></div></details>
+<details class="op-sec" id="g-sell"><summary>6. Selling options</summary><div class="op-body"><article class="op-strat"><h3>Covered call <span class="op-lvl">Level 2</span></h3>
+<p><strong>Use it when:</strong> you own 100 shares and expect a flat to mild rise.</p><p><strong>Build it:</strong> Sell 1 call above the price, 30-45 days out, delta 0.20-0.30.</p><p class="op-ex"><strong>Example:</strong> Own shares at $100. Sell the $105 call for $2.00 (collect $200).</p><figure class="op-fig" data-legs='[{"type":"stock","qty":1,"price":100},{"type":"call","qty":-1,"strike":105,"price":2}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$700</dd></div><div><dt>Max loss</dt><dd>$9,800 (the shares can still fall)</dd></div><div><dt>Breakeven</dt><dd>$98</dd></div></dl>
+<p><strong>Manage it:</strong> Buy back at 50% profit. Above $105 your shares get sold.</p></article><article class="op-strat"><h3>Cash-secured put <span class="op-lvl">Level 2</span></h3>
+<p><strong>Use it when:</strong> you would be happy to buy the stock lower.</p><p><strong>Build it:</strong> Sell 1 put below the price, 30-45 days, delta 0.20-0.30, with cash set aside for 100 shares.</p><p class="op-ex"><strong>Example:</strong> Sell the $95 put for $2.00. You set aside $9,500.</p><figure class="op-fig" data-legs='[{"type":"put","qty":-1,"strike":95,"price":2}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$200</dd></div><div><dt>Max loss</dt><dd>$9,300</dd></div><div><dt>Breakeven</dt><dd>$93</dd></div></dl>
+<p><strong>Manage it:</strong> Buy back at 50% profit, or take the shares.</p></article><p><strong>The wheel:</strong> sell cash-secured puts until you are assigned, then sell covered calls on those shares until they are called away, and repeat. The risk is the same as owning a stock that falls hard.</p><p class="op-warn"><strong>Naked calls</strong> (no shares) have unlimited loss. Naked puts without cash can trigger margin calls. Avoid both.</p></div></details>
+<details class="op-sec" id="g-spreads"><summary>7. Spreads (defined risk)</summary><div class="op-body"><p>Buying one option and selling another caps both gain and loss. This is how small accounts can trade expensive stocks.</p><article class="op-strat"><h3>Bull call spread (debit) <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> moderately bullish.</p><p><strong>Build it:</strong> Buy a call near the money, sell a higher one, same expiration.</p><p class="op-ex"><strong>Example:</strong> Buy the $100 call at $5, sell the $110 at $2. Cost $300.</p><figure class="op-fig" data-legs='[{"type":"call","qty":1,"strike":100,"price":5},{"type":"call","qty":-1,"strike":110,"price":2}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$700</dd></div><div><dt>Max loss</dt><dd>$300</dd></div><div><dt>Breakeven</dt><dd>$103</dd></div></dl>
+<p><strong>Manage it:</strong> Close at 50-75% of max profit.</p></article><article class="op-strat"><h3>Bear put spread (debit) <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> moderately bearish.</p><p><strong>Build it:</strong> Buy a put near the money, sell a lower one.</p><p class="op-ex"><strong>Example:</strong> Buy the $100 put, sell the $90. Cost $300.</p><figure class="op-fig" data-legs='[{"type":"put","qty":1,"strike":100,"price":5},{"type":"put","qty":-1,"strike":90,"price":2}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$700</dd></div><div><dt>Max loss</dt><dd>$300</dd></div><div><dt>Breakeven</dt><dd>$97</dd></div></dl>
+<p><strong>Manage it:</strong> Same as the bull call spread.</p></article><article class="op-strat"><h3>Bull put spread (credit) <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> neutral to bullish with high IV.</p><p><strong>Build it:</strong> Sell a put (delta 0.20-0.30), buy a lower one.</p><p class="op-ex"><strong>Example:</strong> Sell the $95 put at $2, buy the $90 at $0.80. Collect $120.</p><figure class="op-fig" data-legs='[{"type":"put","qty":-1,"strike":95,"price":2},{"type":"put","qty":1,"strike":90,"price":0.8}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$120</dd></div><div><dt>Max loss</dt><dd>$380</dd></div><div><dt>Breakeven</dt><dd>$93.80</dd></div></dl>
+<p><strong>Manage it:</strong> Close at 50% of the credit, or at 21 days left.</p></article><article class="op-strat"><h3>Bear call spread (credit) <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> neutral to bearish with high IV.</p><p><strong>Build it:</strong> Sell a call above the price, buy a higher one.</p><p class="op-ex"><strong>Example:</strong> Sell the $105 call, buy the $110. Collect $120.</p><figure class="op-fig" data-legs='[{"type":"call","qty":-1,"strike":105,"price":2},{"type":"call","qty":1,"strike":110,"price":0.8}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$120</dd></div><div><dt>Max loss</dt><dd>$380</dd></div><div><dt>Breakeven</dt><dd>$106.20</dd></div></dl>
+<p><strong>Manage it:</strong> Same as the bull put spread.</p></article></div></details>
+<details class="op-sec" id="g-neutral"><summary>8. Trading a range or a big move</summary><div class="op-body"><article class="op-strat"><h3>Iron condor <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> the stock should stay in a range and IV is high.</p><p><strong>Build it:</strong> A bull put spread plus a bear call spread.</p><p class="op-ex"><strong>Example:</strong> Sell the $90 put and $110 call, buy the $85 put and $115 call. Collect $160.</p><figure class="op-fig" data-legs='[{"type":"put","qty":1,"strike":85,"price":0.4},{"type":"put","qty":-1,"strike":90,"price":1.2},{"type":"call","qty":-1,"strike":110,"price":1.2},{"type":"call","qty":1,"strike":115,"price":0.4}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$160</dd></div><div><dt>Max loss</dt><dd>$340</dd></div><div><dt>Breakeven</dt><dd>$88.40 and $111.60</dd></div></dl>
+<p><strong>Manage it:</strong> Close at 50% profit. Act if either sold strike is tested.</p></article><article class="op-strat"><h3>Iron butterfly <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> you expect the stock to pin near one price.</p><p><strong>Build it:</strong> Sell the ATM call and put, buy wings.</p><p class="op-ex"><strong>Example:</strong> Sell the $100 call and put, buy $90 and $110. Collect $600.</p><figure class="op-fig" data-legs='[{"type":"put","qty":1,"strike":90,"price":1},{"type":"put","qty":-1,"strike":100,"price":4},{"type":"call","qty":-1,"strike":100,"price":4},{"type":"call","qty":1,"strike":110,"price":1}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$600</dd></div><div><dt>Max loss</dt><dd>$400</dd></div><div><dt>Breakeven</dt><dd>$94 and $106</dd></div></dl>
+<p><strong>Manage it:</strong> Take 25-40% of max profit.</p></article><article class="op-strat"><h3>Long straddle <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> a very large move is coming, either way, and IV is still low.</p><p><strong>Build it:</strong> Buy the ATM call and put.</p><p class="op-ex"><strong>Example:</strong> Both $100 strikes cost $10 in total.</p><figure class="op-fig" data-legs='[{"type":"call","qty":1,"strike":100,"price":5},{"type":"put","qty":1,"strike":100,"price":5}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>No limit</dd></div><div><dt>Max loss</dt><dd>$1,000</dd></div><div><dt>Breakeven</dt><dd>$90 and $110</dd></div></dl>
+<p><strong>Manage it:</strong> Exit before IV crush unless the move already happened.</p></article><article class="op-strat"><h3>Long strangle <span class="op-lvl">Level 3</span></h3>
+<p><strong>Use it when:</strong> same as a straddle, cheaper, needs a bigger move.</p><p><strong>Build it:</strong> Buy an OTM put and an OTM call.</p><p class="op-ex"><strong>Example:</strong> $95 put and $105 call cost $5.</p><figure class="op-fig" data-legs='[{"type":"put","qty":1,"strike":95,"price":2.5},{"type":"call","qty":1,"strike":105,"price":2.5}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>No limit</dd></div><div><dt>Max loss</dt><dd>$500</dd></div><div><dt>Breakeven</dt><dd>$90 and $110</dd></div></dl>
+<p><strong>Manage it:</strong> Same as the straddle.</p></article></div></details>
+<details class="op-sec" id="g-adv"><summary>9. Calendars, diagonals and hedges</summary><div class="op-body">
+<p><strong>Calendar spread:</strong> sell a near-term option and buy a later one at the same strike. Profits if the stock sits near the strike while the near option decays. Max loss is the debit.</p>
+<p><strong>Diagonal / "poor man's covered call":</strong> buy a deep ITM LEAPS call (delta 0.80), then sell 30-45 day calls above it. Uses far less cash than 100 shares. Keep the short strike high enough that assignment would not lock in a loss.</p><article class="op-strat"><h3>Protective put <span class="op-lvl">Level 2</span></h3>
+<p><strong>Use it when:</strong> you own shares and want a floor.</p><p><strong>Build it:</strong> Buy a put below the price.</p><p class="op-ex"><strong>Example:</strong> Shares at $100, buy the $95 put for $2.</p><figure class="op-fig" data-legs='[{"type":"stock","qty":1,"price":100},{"type":"put","qty":1,"strike":95,"price":2}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>No limit</dd></div><div><dt>Max loss</dt><dd>$700</dd></div><div><dt>Breakeven</dt><dd>$102</dd></div></dl>
+<p><strong>Manage it:</strong> Roll or let it lapse as the worry passes.</p></article><article class="op-strat"><h3>Collar <span class="op-lvl">Level 2</span></h3>
+<p><strong>Use it when:</strong> you want a floor without paying much for it.</p><p><strong>Build it:</strong> Protective put paid for by a covered call.</p><p class="op-ex"><strong>Example:</strong> Buy the $95 put, sell the $110 call. Net $0.</p><figure class="op-fig" data-legs='[{"type":"stock","qty":1,"price":100},{"type":"put","qty":1,"strike":95,"price":2},{"type":"call","qty":-1,"strike":110,"price":2}]'></figure>
+<dl class="op-dl"><div><dt>Max profit</dt><dd>$1,000</dd></div><div><dt>Max loss</dt><dd>$500</dd></div><div><dt>Breakeven</dt><dd>$100</dd></div></dl>
+<p><strong>Manage it:</strong> Close both if you sell the shares.</p></article></div></details>
+<details class="op-sec" id="g-pick"><summary>10. Choosing strike, date and size</summary><div class="op-body">
+<ol><li><strong>View first:</strong> up, down or flat, how far, and by when.</li>
+<li><strong>IV second:</strong> expensive means lean to selling, cheap means lean to buying.</li>
+<li><strong>Date:</strong> buyers 45-90+ days; sellers 30-45 days.</li>
+<li><strong>Strike:</strong> buyers 0.55-0.70 delta; premium sellers 0.16-0.30.</li>
+<li><strong>Size:</strong> risk 1-2% of the account per trade, using the <em>max loss</em>, not the premium you collected.</li>
+<li><strong>Liquidity:</strong> open interest above 100 and a bid-ask gap under about 10% of the price.</li></ol></div></details>
+<details class="op-sec" id="g-orders"><summary>11. Placing and exiting orders</summary><div class="op-body">
+<ul><li><strong>Buy to open / sell to close</strong> for positions you buy. <strong>Sell to open / buy to close</strong> for positions you sell.</li>
+<li>Use <strong>limit orders</strong>, starting near the middle of bid and ask. Avoid market orders.</li>
+<li>Enter spreads as one order, not leg by leg.</li>
+<li>Avoid the first 15 minutes, when quotes are widest.</li>
+<li>Write down the profit target, stop and exit date before you enter.</li>
+<li><strong>Rolling</strong> means closing and reopening further out. It can buy time, but it can also just grow a loss.</li></ul></div></details>
+<details class="op-sec" id="g-expire"><summary>12. Expiration and assignment</summary><div class="op-body">
+<ul><li>Options $0.01 or more in the money are normally exercised automatically.</li>
+<li>US stock options can be assigned early, most often deep ITM short calls just before an ex-dividend date.</li>
+<li>A stock closing near your short strike can leave you with 100 shares (or short 100) over the weekend. Close first.</li>
+<li>Your broker may close positions on expiration day if the account cannot cover exercise.</li></ul></div></details>
+<details class="op-sec" id="g-rules"><summary>13. Accounts, rules and taxes</summary><div class="op-body">
+<ul><li><strong>Robinhood levels:</strong> Level 2 covers buying calls and puts, covered calls and cash-secured puts. Level 3 adds spreads and other multi-leg trades and needs a margin account. Apply in the app; approval is not automatic.</li>
+<li><strong>Day trading:</strong> FINRA replaced the pattern day trader rule and its $25,000 minimum with intraday margin standards from June 4, 2026. Brokers have until October 20, 2027 to phase it in, so check how yours applies it.</li>
+<li><strong>Taxes:</strong> gains on stock options held a year or less are generally short-term (ordinary income). Broad index options such as SPX usually get 60% long-term / 40% short-term treatment. Wash-sale rules can apply. Ask a tax professional about your case.</li></ul></div></details>
+<details class="op-sec" id="g-mistakes"><summary>14. Mistakes that empty accounts</summary><div class="op-body">
+<ul><li>Putting a large share of the account in one trade</li><li>Buying short-dated OTM options as lottery tickets</li><li>Holding through earnings without meaning to</li><li>Selling premium for the win rate while ignoring the size of the losses</li><li>Trading illiquid chains</li><li>Averaging down on a losing option</li></ul>
+<p><strong>Practice plan:</strong> paper trade 20-30 trades and record why you entered and exited. Then trade one contract with defined risk. Add strategies only after that record is positive after costs.</p></div></details>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    Data from Yahoo Finance, delayed and sometimes stale. Ideas are mechanical rules, not predictions or financial advice. Options can lose their entire value, and some positions can lose more than you put in. This site places no orders.
+  </footer>
+  <script type="module" src="options.js"></script>
+  <script src="nav.js" defer></script>
+</body>
+</html>
