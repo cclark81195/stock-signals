@@ -1,0 +1,136 @@
+/* Desktop layout. Loaded last on every page. Everything apart from the first rule
+   sits inside min-width media queries, so phones and tablets are unaffected. */
+.site-nav { display: none; }
+
+@media (min-width: 1100px) {
+  :root { --bar-h: 69px; --page-max: 1680px; }
+  /* The labs size their own text column, so keep the scrollbar from shifting pages. */
+  html { scrollbar-gutter: stable; }
+
+  /* ---- one-row top bar with the pages listed across it ---- */
+  .topbar { flex-wrap: nowrap; justify-content: flex-start; min-height: var(--bar-h); padding: 8px 24px; gap: 20px; }
+  .topbar .menu-btn { display: none; }
+  .brand { white-space: nowrap; }
+  .brand .logo { height: 44px; }
+  .site-nav { display: flex; gap: 2px; margin-right: auto; }
+  .site-nav a { padding: 8px 12px; border-radius: 9px; font-size: 0.92rem; font-weight: 600; color: var(--text-2); text-decoration: none; white-space: nowrap; }
+  .site-nav a:hover { background: var(--surface-2); color: var(--text); }
+  .site-nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .updated { order: 0; flex: 0 1 250px; margin: 0; text-align: right; font-size: 0.75rem; line-height: 1.35; }
+  .index-tabs { flex: none; }
+  .index-tabs button:hover { color: var(--text); }
+
+  /* ---- Index Scanner ---- */
+  .layout { max-width: var(--page-max); padding: 16px 24px; grid-template-columns: minmax(0, 1fr) clamp(500px, 42vw, 720px); }
+  /* Nothing picked yet: the table gets the whole screen. */
+  .layout:has(#detail-body[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .layout:has(#detail-body[hidden]) .detail-pane { display: none; }
+
+  .list-pane {
+    container: list / inline-size; align-self: start;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; align-content: start;
+  }
+  .list-pane > * { grid-column: 1 / -1; min-width: 0; }
+  .list-pane > .summary { grid-column: 1; margin-bottom: 10px; }
+  .list-pane > .filters { grid-column: 2; margin-bottom: 10px; grid-template-columns: minmax(0, 1fr) auto; }
+  .chip { padding: 8px; }
+  /* The table scrolls inside the window so the column headings stay put. */
+  .table-wrap:has(#stocks) { max-height: calc(100vh - var(--bar-h) - 130px); min-height: 360px; overflow: auto; }
+  .stocks td { padding-top: 8px; padding-bottom: 8px; }
+
+  .detail-pane { top: calc(var(--bar-h) + 16px); max-height: calc(100vh - var(--bar-h) - 32px); container: detail / inline-size; overscroll-behavior: contain; }
+  .back { display: inline-block; float: right; margin: 0 0 8px 12px; border: 1px solid var(--border); background: var(--surface-2); padding: 5px 11px; border-radius: 9px; font-size: 0.85rem; font-weight: 600; }
+  .back:hover { border-color: var(--accent); color: var(--accent); }
+  .detail-head { clear: none; }
+  .chart { height: clamp(280px, 38vh, 420px); }
+
+  .about, .disclaimer { max-width: var(--page-max); padding-left: 24px; padding-right: 24px; }
+}
+
+/* Drop the less important columns as the table gets narrower. */
+@container list (max-width: 1180px) {
+  .stocks th, .stocks td { padding-left: 9px; padding-right: 9px; }
+  .stocks th:nth-child(12), .stocks td:nth-child(12) { display: none; }
+  .co { max-width: 170px; }
+}
+@container list (max-width: 960px) {
+  .stocks th:nth-child(9), .stocks td:nth-child(9), .stocks th:nth-child(10), .stocks td:nth-child(10) { display: none; }
+}
+@container list (max-width: 780px) {
+  .list-pane > .summary, .list-pane > .filters { grid-column: 1 / -1; }
+  .stocks th:nth-child(8), .stocks td:nth-child(8), .stocks th:nth-child(11), .stocks td:nth-child(11) { display: none; }
+  .co { max-width: 130px; }
+}
+@container list (max-width: 620px) {
+  .stocks th:nth-child(6), .stocks td:nth-child(6) { display: none; }
+  .stocks th, .stocks td { padding-left: 7px; padding-right: 7px; }
+  .co { max-width: 105px; }
+}
+@container detail (min-width: 600px) {
+  .votes { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+
+/* ---- Swing Lab and Day Trade Lab: settings on the left, results on the right ---- */
+@media (min-width: 1200px) {
+  .dt-main {
+    max-width: var(--page-max); padding: 16px 24px;
+    display: grid; grid-template-columns: 380px minmax(0, 1fr); column-gap: 24px;
+    grid-template-rows: repeat(7, auto) 1fr; align-items: start;
+  }
+  .dt-main > * { grid-column: 2; min-width: 0; }
+  .dt-main > .dt-banner, .dt-main > .dt-explainbar { grid-column: 1 / -1; }
+  .dt-main > .dt-controls {
+    grid-column: 1; grid-row: 3 / -1;
+    position: sticky; top: calc(var(--bar-h) + 16px); max-height: calc(100vh - var(--bar-h) - 32px);
+    overflow-y: auto; overscroll-behavior: contain;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start;
+  }
+  .dt-controls .dt-setups { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .dt-controls .dt-setups.cols3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dt-controls > label:has(> select), .dt-controls .dt-setups > label:has(> select) { grid-column: 1 / -1; }
+  .dt-controls .dt-setups.cols3 > label { justify-content: space-between; }
+  .dt-controls select { width: 100%; min-width: 0; font: inherit; font-size: 0.9rem; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+  .dt-controls .help { grid-column: 1 / -1; }
+  .dt-controls > .dt-run { position: sticky; bottom: 0; box-shadow: 0 0 0 6px var(--surface); }
+  body.dt-explain .dt-main { grid-template-columns: 440px minmax(0, 1fr); }
+
+  .dt-main > .dt-scansec { margin-top: 0; padding-top: 0; border-top: 0; }
+  .dt-scansec .dt-sp-actions:first-child { margin-top: 0; }
+  .dt-main > .status:empty { display: none; }
+  .dt-main h2:first-child, #dt-results > section:first-of-type > h2 { margin-top: 0; }
+  .dt-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .scan { max-width: 640px; margin-left: auto; margin-right: auto; }
+
+  /* Say where results will show up before anything has been run. */
+  .dt-main:has(#dt-results[hidden]):has(#dt-sp[hidden])::after,
+  .dt-main:has(#sw-results[hidden]):has(#sw-scan[hidden]) > .dt-scansec::after {
+    content: "Results appear here after you run a test.";
+    display: grid; place-items: center; min-height: 280px; padding: 24px; text-align: center;
+    border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted);
+  }
+  .dt-main:has(#dt-results[hidden]):has(#dt-sp[hidden])::after { grid-column: 2; align-self: stretch; }
+}
+
+/* ---- Options ---- */
+@media (min-width: 1100px) {
+  .op-main { max-width: 1240px; padding: 20px 24px; }
+
+  #p-analyze:has(#op-compare > *) { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  #p-analyze:has(#op-compare > *) > * { grid-column: 1 / -1; min-width: 0; }
+  #p-analyze:has(#op-compare > *) > #op-compare { grid-column: 1; position: sticky; top: calc(var(--bar-h) + 16px); }
+  #p-analyze:has(#op-compare > *) > #op-detail { grid-column: 2; }
+  .op-form { margin-bottom: 4px; }
+  .op-main .status:empty { margin: 0; min-height: 0; }
+  #op-status { margin-bottom: 12px; }
+
+  #op-detail:not(:empty), #top-list:not(:empty) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
+  #op-detail > *, #top-list > * { min-width: 0; }
+  #op-detail > :first-child, #op-detail > :nth-last-child(-n+2), #op-detail > :nth-child(2):nth-last-child(3), #op-detail > p { grid-column: 1 / -1; }
+  #top-list > p { grid-column: 1 / -1; }
+  #top-go.op-full { width: auto; padding-left: 28px; padding-right: 28px; }
+  #p-top .op-be-in { max-width: 320px; }
+
+  /* Guide: strategies side by side */
+  .op-body:has(> .op-strat) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; align-items: start; }
+  .op-body:has(> .op-strat) > :not(.op-strat) { grid-column: 1 / -1; }
+}
