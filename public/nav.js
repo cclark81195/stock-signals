@@ -26,6 +26,13 @@
   if (brand) left.appendChild(brand);
   bar.insertBefore(left, bar.firstChild);
 
+  // On wide screens the same pages are listed across the bar (see desktop.css).
+  const inline = document.createElement("nav");
+  inline.className = "site-nav";
+  inline.setAttribute("aria-label", "Pages");
+  inline.innerHTML = PAGES.map((p) => '<a href="' + p.href + '" title="' + p.desc + '"' + (p.file === here ? ' aria-current="page"' : "") + ">" + p.name + "</a>").join("");
+  left.after(inline);
+
   const overlay = document.createElement("div");
   overlay.className = "menu-overlay";
   const panel = document.createElement("aside");

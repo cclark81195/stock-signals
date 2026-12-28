@@ -477,7 +477,17 @@ function selectStock(symbol, { scroll = false } = {}) {
   renderDetailSummary();
   loadStrategy(symbol);
   loadChart();
-  if (scroll) document.querySelector(`#rows tr[data-symbol="${CSS.escape(symbol)}"]`)?.scrollIntoView({ block: "center" });
+  if (scroll) revealRow(symbol);
+}
+
+// Bring a stock's row into view. When the table has its own scrollbar (desktop),
+// move only the table so the page and the detail panel stay where they are.
+function revealRow(symbol) {
+  const tr = document.querySelector(`#rows tr[data-symbol="${CSS.escape(symbol)}"]`);
+  if (!tr) return;
+  const wrap = tr.closest(".table-wrap");
+  if (wrap.scrollHeight <= wrap.clientHeight) { tr.scrollIntoView({ block: "center" }); return; }
+  wrap.scrollTop += tr.getBoundingClientRect().top - wrap.getBoundingClientRect().top - wrap.clientHeight / 2;
 }
 
 // ---------------------------------------------------------------- strategy card
