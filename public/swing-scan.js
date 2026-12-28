@@ -1,6 +1,7 @@
 // Swing Lab - live scan sphere (no build step, no dependencies).
 // Each dot is one TRADE by default (green = it made money, red = it lost), or one STOCK when switched.
-// Dots appear as each batch of stocks finishes its backtest, so the count is whatever has actually been tested so far.
+// Results arrive a batch of stocks at a time and are queued, then released a few per frame so the sphere fills steadily.
+// The count is only ever what has actually been tested.
 // A stock that fails or is skipped adds nothing. The total is used only for the progress readout.
 //
 //   const scan = makeScan(hostElement, { esc, sgn, pct0 }, { units: ["trades", "stocks"], effects: ["depth", ...] });
@@ -250,7 +251,7 @@ export function makeScan(host, fmt, opts = {}) {
     const tSize = clamp(2.6 * Math.sqrt(1200 / Math.max(k, 300)), 0.8, 2.8);
     const draw1 = (i) => {
       const d = dots[i], f = sf[i], zn = (sz[i] + 1) / 2;
-      const fade = reduced ? 1 : clamp((now - d.born) / 200, 0, 1);
+      const fade = reduced ? 1 : clamp((now - d.born) / 450, 0, 1);
       const a = (depthOn ? 0.12 + 0.88 * Math.pow(zn, 1.7) : 0.3 + 0.7 * zn) * fade;
       const zs = depthOn ? 0.7 + 0.3 * zn : 1, col = pal[d.ci];
       if (big) { const rad = tSize * f * ks * zs, sd = rad * 2; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(sx[i] - rad, sy[i] - rad, sd, sd); return; }
@@ -322,8 +323,41 @@ export function makeScan(host, fmt, opts = {}) {
     ctx.globalAlpha = 1;
   }
 
+  // ---- feed: rows waiting to appear. list keeps arrival order, the first `shown` of them are on the sphere.
+  const feed = { list: [], rows: new Map(), shown: 0, rate: 0, acc: 0, gap: 0, lastAt: 0, at: 0, ending: null };
+  const backlog = () => feed.list.length - feed.shown;
+  function clearFeed() { Object.assign(feed, { list: [], rows: new Map(), shown: 0, rate: 0, acc: 0, gap: 0, lastAt: 0, ending: null }); }
+  function release(n) {
+    n = Math.min(n, backlog());
+    if (n <= 0) return;
+    addRows(feed.list.slice(feed.shown, feed.shown + n).map((s) => feed.rows.get(s)));
+    feed.shown += n;
+  }
+  // spread what is waiting over the time the next batch is likely to take, judged from the gaps so far
+  function pace() {
+    if (reduced) { release(backlog()); return; }
+    const now = performance.now();
+    // two batches often land together, so arrivals close together count as one; the first gap is the wait since the run began
+    if (!feed.lastAt || now - feed.lastAt > 400) {
+      const g = clamp((now - (feed.lastAt || startAt)) / 1000, 0.3, 10);
+      feed.gap = feed.gap ? 0.5 * feed.gap + 0.5 * g : g; feed.lastAt = now;
+    }
+    feed.rate = Math.max(10, backlog() / (feed.gap * 1.25));
+  }
+  function end(stopped) { feed.ending = null; state = stopped ? "stopped" : "done"; doneAt = performance.now(); }
+  function tick(now) {
+    const dt = Math.min(0.25, (now - (feed.at || now)) / 1000); feed.at = now;
+    if (backlog() > 0) {
+      feed.acc += feed.rate * dt;
+      const n = Math.floor(feed.acc); feed.acc -= n;
+      release(n);
+    }
+    if (feed.ending !== null && backlog() === 0) end(feed.ending);
+  }
+
   function frame(now) {
     requestAnimationFrame(frame);
+    tick(now);
     if (host.hidden || !visible || !W) return;
     if (coarse && now - last < 30) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -357,25 +391,41 @@ export function makeScan(host, fmt, opts = {}) {
   }
   return {
     reset(n, o = {}) {
+      clearFeed();
       for (const k of Object.keys(U)) { const u = U[k]; u.dots.length = 0; u.n = 0; u.secCount = new Map(); u.bands = []; u.keep = 0; }
       pm = !!o.pct; drawControls(); recolor();
       total = n; state = "scan"; startAt = performance.now(); hov = -1; readKey = ""; host.hidden = false; fit();
     },
-    add(rows) { addRows(rows); },
+    add(rows) {
+      for (const r of rows) { if (!feed.rows.has(r.symbol)) feed.list.push(r.symbol); feed.rows.set(r.symbol, r); }
+      pace();
+    },
     sync(rows, o = {}) {
       // The hold-the-top-ranked strategy re-ranks every stock each time more prices arrive, so earlier trades can change.
       // Replace everything with the current answer, but let the dots that already exist keep their place on the sphere.
       const wasPm = pm; pm = o.pct !== false;
       for (const k of Object.keys(U)) { const u = U[k]; u.prevBorn = u.dots.map((d) => d.born); u.keep = u.n; u.dots.length = 0; u.n = 0; u.secCount = new Map(); u.bands = []; }
       if (o.total != null) total = o.total;
-      if (o.live) { if (state !== "scan") { state = "scan"; startAt = performance.now(); } } else if (state === "scan" || state === "idle") state = "done";
+      // while a run is going, finish() ends it once everything waiting has appeared
+      if (o.live) { if (state !== "scan") { state = "scan"; startAt = performance.now(); } } else if (state === "idle") state = "done";
       host.hidden = false; if (!W) fit();
-      addRows(rows);
+      const next = new Map(rows.map((r) => [r.symbol, r]));
+      const onSphere = feed.list.slice(0, feed.shown).filter((s) => next.has(s));
+      const waiting = feed.list.slice(feed.shown).filter((s) => next.has(s));
+      const fresh = [...next.keys()].filter((s) => !feed.rows.has(s));
+      feed.list = [...onSphere, ...waiting, ...fresh]; feed.rows = next; feed.shown = onSphere.length;
+      addRows(onSphere.map((s) => next.get(s)));
+      // a settings change after the run updates the sphere at once
+      if (state !== "scan") release(backlog()); else if (fresh.length) pace();
       for (const k of Object.keys(U)) U[k].keep = 0;
       if (wasPm !== pm) drawControls();
       recolor(); readKey = "";
     },
-    finish(stopped) { state = stopped ? "stopped" : "done"; doneAt = performance.now(); },
+    finish(stopped) {
+      if (!backlog()) { end(stopped); return; }
+      feed.ending = !!stopped;
+      feed.rate = Math.max(feed.rate, backlog() / 2.5);   // the run is over, so wrap up quickly
+    },
     count: () => cur().n,
   };
 }

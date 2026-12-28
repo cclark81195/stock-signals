@@ -259,20 +259,29 @@
       </div>
       <div class="dt-progress" id="sw-progress" hidden><div class="dt-bar"><span id="sw-bar"></span></div><span class="hint" id="sw-progress-text"></span></div>
       <p class="status" id="sw-status" role="status"></p>
+      <div class="sw-hero">
       <section class="scan" id="sw-scan" hidden aria-label="Live scan"></section>
       <p class="hint" id="sw-used"></p>
 
+      <div class="sw-side" id="sw-side"></div>
+      </div>
+
       <div id="sw-results" hidden>
+        <div class="r-only" id="sw-g-all">
         <h3 class="r-only">The whole index</h3>
         <div class="dt-tiles r-only" id="sw-tiles"></div>
         <p class="hint dt-ex r-only">The older half is the first half of the tested days, the newer half the second. A real edge shows up in both. One that only pays in one half is probably a feature of that period, not of the strategy.</p>
-
+        </div>
+        <div class="r-only" id="sw-g-diag">
         <h3 class="r-only">Where the money is going</h3>
         <div class="dt-tiles r-only" id="sw-diag"></div>
+        </div>
 
         <div id="sw-rot" hidden>
+          <div id="sw-g-rot">
           <h3>The rotation</h3>
           <div class="dt-tiles" id="sw-rot-tiles"></div>
+          </div>
           <div class="dt-chart-card dt-balcard dt-distcard" id="sw-distcard" hidden>
             <div class="dt-chart-title">Every position, worst to best <span class="hint">(what sits behind the average and the median)</span></div>
             <p class="hint ds-summary"></p>
@@ -501,6 +510,7 @@
     Prices from Yahoo Finance. Backtests are simulations on past prices, not predictions, and nothing here is financial advice.
   </footer>
   <script type="module" src="swing.js"></script>
+  <script src="swing-hero.js" defer></script>
   <script src="nav.js" defer></script>
 </body>
 </html>
