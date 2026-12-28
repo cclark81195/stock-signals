@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   if (!/^[A-Z0-9^-]{1,10}$/.test(symbol)) { res.status(400).json({ error: "Type a ticker such as AAPL" }); return; }
   const maxRisk = Math.max(0, Math.min(1e7, Number(q.maxRisk) || 0));
   try {
-    const { view, chains, hv, ...d } =
+    const { view, chains, ...d } =
       await analyzeSymbol(symbol, { maxRisk, ownsShares: q.owns === "1", expiry: q.expiry });
     const around = (rows) => rows.filter((c) => c.strike >= d.spot * 0.8 && c.strike <= d.spot * 1.2);
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
