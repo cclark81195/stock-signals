@@ -101,6 +101,16 @@
   .dt-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
   .scan { max-width: 640px; margin-left: auto; margin-right: auto; }
 
+  /* Swing Lab: sphere on the left, headline tiles beside it (swing-hero.js moves them there). */
+  .dt-main > .dt-scansec { container: scansec / inline-size; }
+  .sw-side > div > h3:first-child { margin-top: 0; }
+  .sw-side > div { margin-top: 14px; }
+  .sw-side .dt-tiles { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+  /* The moved blocks follow the same show and hide rules as the results they came from. */
+  .dt-scansec:has(#sw-results[hidden]) .sw-side,
+  .dt-scansec:has(#sw-results.rotation) .sw-side .r-only,
+  .dt-scansec:has(#sw-rot[hidden]) #sw-g-rot { display: none; }
+
   /* Say where results will show up before anything has been run. */
   .dt-main:has(#dt-results[hidden]):has(#dt-sp[hidden])::after,
   .dt-main:has(#sw-results[hidden]):has(#sw-scan[hidden]) > .dt-scansec::after {
@@ -109,6 +119,13 @@
     border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted);
   }
   .dt-main:has(#dt-results[hidden]):has(#dt-sp[hidden])::after { grid-column: 2; align-self: stretch; }
+}
+
+@container scansec (min-width: 800px) {
+  .sw-hero:has(> .scan:not([hidden])) { display: grid; grid-template-columns: clamp(420px, 46%, 640px) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .sw-hero > #sw-used { grid-column: 1 / -1; grid-row: 2; }
+  .sw-hero > .sw-side { grid-column: 2; grid-row: 1; }
+  .sw-hero > .scan { grid-row: 1; max-width: none; margin: 14px 0; }
 }
 
 /* ---- Options ---- */
