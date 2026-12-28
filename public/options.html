@@ -20,6 +20,7 @@
     </div>
     <nav class="index-tabs" role="tablist" aria-label="Options sections">
       <button role="tab" id="tab-analyze" aria-selected="true" aria-controls="p-analyze">Analyzer</button>
+      <button role="tab" id="tab-top" aria-selected="false" aria-controls="p-top">Top 10</button>
       <button role="tab" id="tab-guide" aria-selected="false" aria-controls="p-guide">Guide</button>
     </nav>
   </header>
@@ -40,9 +41,24 @@
       <div id="op-compare"></div>
       <div id="op-detail"></div>
       <details class="op-sec"><summary>How ideas are picked</summary><div class="op-body">
-        <p><strong>Direction</strong> comes from the scanner's ten-indicator score: +4 or more is bullish, -4 or less bearish, anything between is neutral.</p>
+        <p>This page does its own analysis, separate from the Index Scanner.</p>
+        <p><strong>Outlook</strong> runs from -100 to +100: 3 and 6 month momentum (30), strength against the S&amp;P 500 (25), 20 and 50-day trend (20), put/call positioning in the option chain (15) and the analyst consensus (10). +30 or more is bullish, -30 or less bearish.</p>
         <p><strong>Price of options:</strong> implied volatility is divided by the larger of the 20-day and 60-day realized volatility. 1.20 or more is "rich" (favor selling), 0.95 or less is "cheap" (favor buying), otherwise "fair" (spreads).</p>
         <p><strong>Contracts</strong> are chosen by delta, need open interest of 100+ and a bid-ask gap of 15% or less. <strong>Chance of profit</strong> is a model estimate at expiration that ignores early exits and fees; it is not a track record. These rules have not been backtested.</p>
+      </div></details>
+    </section>
+
+    <section id="p-top" role="tabpanel" aria-labelledby="tab-top" hidden>
+      <p class="op-intro">Screens every S&amp;P 500 stock on momentum, strength against the index and trend, then checks option prices for up to 60 of the strongest candidates. It takes a few minutes; keep this page open.</p>
+      <div class="op-be-in">
+        <label>Most I can lose per trade ($)<input id="top-risk" type="number" min="0" step="25" placeholder="No limit" inputmode="numeric" /></label>
+      </div>
+      <button type="button" class="op-go op-full" id="top-go">Scan the S&amp;P 500</button>
+      <p class="status" id="top-status" role="status"></p>
+      <div id="top-list"></div>
+      <details class="op-sec"><summary>How picks are ranked</summary><div class="op-body">
+        <p>Each trade is scored out of 100: outlook strength (40), whether option prices favor the trade (25), bid-ask tightness (20) and the model chance of profit (15). The score measures how well a trade fits these rules. <strong>It is not a forecast of profit, and the rules have not been backtested.</strong></p>
+        <p>A trade that expires after the next earnings date loses 15 points and says so, and no sector gets more than 3 of the 10. Option prices are checked for the 40 stocks with the strongest direction plus 20 or more neutral ones that have been moving the most, not all 500.</p>
       </div></details>
     </section>
 

@@ -57,3 +57,4 @@
 .op-levels li { margin-bottom: 6px; }
 .op-be small { color: var(--muted); }
 .op-be tr.be-row { background: var(--hold-bg); }
+.op-full { width: 100%; }
