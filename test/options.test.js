@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { price, greeks, impliedVol, probAbove, payoff } from "../public/options-math.js";
 import { analyze } from "../public/options-breakeven.js";
+import { shortlist, rank, pickTop } from "../public/options-rank.js";
 import { bias, volState, metrics, enrich, recommend } from "../lib/options/engine.js";
 
 const close = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -78,4 +79,26 @@ test("break-even analysis: cost, required move, fees and forecast", () => {
   assert.equal(spread.breakevens[0].cushion, true);
   assert.equal(spread.breakevens[0].direction, "fall");
   assert.equal(analyze({ legs: [{ type: "call", qty: -1, strike: 105, price: 2 }], spot: 100, days: 30, vol: 0.3 }).maxLoss, null);
+});
+
+test("top 10: shortlist, scoring, earnings filter and sector limit", () => {
+  const rows = Array.from({ length: 200 }, (_, i) => ({ symbol: `S${i}`, score: i < 100 ? 6 : 0, hv: i / 100 }));
+  assert.equal(shortlist(rows).length, 60);
+  assert.equal(shortlist(rows.filter((r) => r.score === 0)).length, 60);
+  const indicators = Array.from({ length: 10 }, (_, i) => ({ name: `I${i} (14)`, vote: i < 6 ? 1 : 0 }));
+  const rec = run({});
+  const d = { ...rec, spot: 100, score: 6, iv: 0.4, hv: 0.25, s200: 90, indicators, earnings: null, earningsKnown: true, chains: [chains.short, chains.long] };
+  const p = rank(d);
+  assert.equal(p.idea.name, rec.ideas[0].name);
+  assert.equal(p.total, Object.values(p.points).reduce((a, b) => a + b, 0));
+  assert.ok(p.total > 0 && p.total <= 100);
+  assert.match(p.reasons[0], /\+6 of 10/);
+  const e = rank({ ...d, earnings: now + 5 * 86400 });
+  assert.equal(e.total, p.total - 15);
+  assert.match(e.risks[0], /Earnings/);
+  assert.equal(rank(d, 1), null);
+  const picks = Array.from({ length: 20 }, (_, i) => ({ total: 100 - i, sector: i < 10 ? "Tech" : `X${i}` }));
+  const top = pickTop(picks);
+  assert.equal(top.length, 10);
+  assert.equal(top.filter((x) => x.sector === "Tech").length, 3);
 });

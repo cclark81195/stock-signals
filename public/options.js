@@ -1,6 +1,8 @@
 // Options page: guide payoff pictures, the option chain analyzer and break-even analysis.
 import { payoff } from "./options-math.js";
 import { analyze, valueAt } from "./options-breakeven.js";
+import { scanTop } from "./options-top.js";
+import { shortlist, pickTop, POINTS } from "./options-rank.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -31,11 +33,10 @@ function payoffSvg(legs, spot) {
 // ---- break-even analysis -------------------------------------------------------
 const signed = (x) => `${x > 0 ? "+" : x < 0 ? "-" : ""}${usd(Math.abs(x))}`;
 const pc = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}%`;
-let trades = []; // what each analysis box on screen is about
+const tradeOf = (box) => JSON.parse(box.dataset.trade);
 
 const beBox = (trade) => {
-  const i = trades.push(trade) - 1;
-  return `<div class="op-be" data-t="${i}">
+  return `<div class="op-be" data-trade="${esc(JSON.stringify(trade))}">
     <div class="op-be-in">
       <label>Contracts<input type="number" class="be-n" min="1" step="1" value="1" inputmode="numeric" /></label>
       <label>Fee per contract ($)<input type="number" class="be-fee" min="0" step="0.01" value="0" inputmode="decimal" /></label>
@@ -58,7 +59,7 @@ function beText(b, t) {
 }
 
 function renderBe(box) {
-  const t = trades[box.dataset.t];
+  const t = tradeOf(box);
   const num = (c) => Number(box.querySelector(c).value) || 0;
   const a = analyze({ ...t, contracts: num(".be-n"), fee: num(".be-fee") });
   const lines = t.legs.map((l) => l.type === "stock"
@@ -81,7 +82,7 @@ function renderBe(box) {
 }
 
 function renderWhatIf(box) {
-  const t = trades[box.dataset.t];
+  const t = tradeOf(box);
   const s = Number(box.querySelector(".be-price").value);
   const d = Math.min(t.days, Math.max(0, Number(box.querySelector(".be-day").value) || 0));
   const n = Math.max(1, Math.floor(Number(box.querySelector(".be-n").value)) || 1);
@@ -106,7 +107,6 @@ function customTrade(d) {
   if (!c || !c.mid) { out.innerHTML = "<p>No price for that contract.</p>"; return; }
   const qty = side === "buy" ? 1 : -1;
   const days = Math.max(1, Math.round((d.viewExpiry + 75600 - d.generatedAt) / 86400));
-  trades = trades.slice(0, d.ideas.length);
   out.innerHTML = (qty < 0 && type === "call" ? `<p class="op-warn">Selling a call without owning 100 shares has unlimited risk.</p>` : "") +
     beBox({ spot: d.spot, days, vol: c.iv || d.iv, legs: [{ type, qty, strike, price: c.mid, iv: c.iv || d.iv, bid: c.live ? c.bid : null, ask: c.live ? c.ask : null }] });
   renderBe(out.querySelector(".op-be"));
@@ -119,14 +119,15 @@ function strikeOptions(d) {
 }
 
 // ---- tabs ------------------------------------------------------------------------
+const TABS = ["analyze", "top", "guide"];
 function show(name) {
-  for (const n of ["analyze", "guide"]) {
+  for (const n of TABS) {
     $(`tab-${n}`).setAttribute("aria-selected", String(n === name));
     $(`p-${n}`).hidden = n !== name;
   }
 }
-for (const n of ["analyze", "guide"]) $(`tab-${n}`).addEventListener("click", () => { show(n); history.replaceState(null, "", n === "guide" ? "#guide" : location.pathname); });
-if (location.hash === "#guide") show("guide");
+for (const n of TABS) $(`tab-${n}`).addEventListener("click", () => { show(n); history.replaceState(null, "", n === "analyze" ? location.pathname : `#${n}`); });
+if (TABS.includes(location.hash.slice(1))) show(location.hash.slice(1));
 document.querySelectorAll(".op-fig").forEach((f) => { f.innerHTML = payoffSvg(JSON.parse(f.dataset.legs), 100); });
 
 // ---- analyzer ----------------------------------------------------------------------
@@ -186,7 +187,6 @@ function chainTable(rows, type, spot) {
 
 function renderDetail() {
   const d = results[selected];
-  trades = [];
   if (!d) { $("op-detail").innerHTML = ""; return; }
   if (d.error) { $("op-detail").innerHTML = `<p class="op-warn"><strong>${esc(d.symbol)}:</strong> ${esc(d.error)}</p>`; return; }
   const closed = d.marketState && d.marketState !== "REGULAR";
@@ -270,5 +270,52 @@ $("op-form").addEventListener("submit", async (e) => {
   }
   if (selected == null) { selected = 0; renderDetail(); }
   $("op-status").textContent = "";
+  btn.disabled = false;
+});
+
+// ---- top 10 -------------------------------------------------------------------------
+const LABELS = { direction: "Indicators", price: "Option price", liquidity: "Liquidity", odds: "Odds", earnings: "Earnings penalty" };
+
+function topCard(p, i) {
+  const x = p.idea;
+  const days = x.days;
+  return `<article class="op-card">
+    <div class="op-row"><h3>${i + 1}. ${esc(p.symbol)} <span class="op-lvl">${esc(p.name)} &middot; ${esc(p.sector)}</span></h3><span class="badge ${x.action === "BUY" ? "BUY" : "HOLD"}">${p.total}/100</span></div>
+    <p><strong><span class="${x.action === "BUY" ? "op-buy" : "op-sell"}">${x.action}</span>: ${esc(x.name)}</strong> &middot; ${days} days &middot; Level ${x.level}. Stock at ${usd(p.spot, 2)}.</p>
+    <ul class="op-legs">${x.legs.map((l) => legLine(l, x)).join("")}</ul>
+    <dl class="op-stats">
+      <div><dt>${x.cost >= 0 ? "You pay" : "You collect"}</dt><dd>${usd(Math.abs(x.cost))}</dd></div>
+      <div><dt>Max loss</dt><dd class="neg">${usd(x.maxLoss)}</dd></div>
+      <div><dt>Max profit</dt><dd class="pos">${x.maxProfit == null ? "No limit" : usd(x.maxProfit)}</dd></div>
+      <div><dt>Model chance of profit</dt><dd>${x.pop}%</dd></div>
+      ${x.collateral ? `<div><dt>Cash set aside</dt><dd>${usd(x.collateral)}</dd></div>` : ""}
+    </dl>
+    <p><strong>Why this pick</strong></p><ul class="op-levels">${p.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    <p><strong>What could go wrong</strong></p><ul class="op-levels">${p.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    <p class="op-ex">Score: ${Object.entries(p.points).map(([k, v]) => (POINTS[k] ? `${LABELS[k]} ${v}/${POINTS[k]}` : `${LABELS[k]} ${v}`)).join(", ")}.</p>
+    <p><strong>Exit plan:</strong> ${esc(x.exit)}</p>
+    <details class="op-bewrap"><summary>Break-even analysis and forecast</summary>${beBox({ spot: p.spot, days, vol: p.iv, legs: x.legs })}</details>
+  </article>`;
+}
+
+$("top-go").addEventListener("click", async () => {
+  const btn = $("top-go");
+  btn.disabled = true;
+  $("top-list").innerHTML = "";
+  try {
+    const r = await scanTop({ maxRisk: Number($("top-risk").value) || 0, shortlist, pickTop, progress: (t) => { $("top-status").textContent = t; } });
+    const when = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const closed = r.picks.some((p) => p.marketState && p.marketState !== "REGULAR");
+    $("top-status").textContent = "";
+    $("top-list").innerHTML =
+      `<p class="op-intro">Screened ${r.screened} of ${r.total} S&amp;P 500 stocks, checked option prices for ${r.checked}, and ${r.qualified} had a qualifying trade. Scanned ${when}.</p>` +
+      (r.errors + r.skipped ? `<p class="op-warn">${r.skipped + r.errors} stocks could not be loaded, so the list may be incomplete. Try again in a few minutes.</p>` : "") +
+      (closed ? `<p class="op-warn">The market is closed. Run this again after the open before acting.</p>` : "") +
+      (r.picks.length < 10 ? `<p class="op-warn">Only ${r.picks.length} trades met the rules${$("top-risk").value ? " and your loss limit" : ""}.</p>` : "") +
+      r.picks.map(topCard).join("");
+    $("top-list").querySelectorAll(".op-be").forEach(renderBe);
+  } catch (e) {
+    $("top-status").textContent = `Scan failed: ${e.message}`;
+  }
   btn.disabled = false;
 });
