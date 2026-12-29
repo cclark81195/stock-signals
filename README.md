@@ -6,6 +6,10 @@ It runs on **Vercel** (free) and needs no installs, no API keys and no coding.
 
 ---
 
+**S&P 500 Screener** (`/screener.html`): every member with Yahoo Finance figures, the 1-year analyst target and analyst recommendations, sortable and filterable by any column.
+
+---
+
 ## Get a shareable link (about 10 minutes, all in your web browser)
 
 ### Part 1 - Put the files on GitHub

@@ -2,6 +2,7 @@
 // Price, recent performance, P/E and the 10-indicator verdict for each symbol.
 // Responses are cached at Vercel's edge for 15 minutes, so everyone who opens
 // the site in that window shares one set of Yahoo requests.
+import screenerHandler from "../lib/screener-api.js";
 import { fetchChart, fetchValuations, mapLimit } from "../lib/yahoo.js";
 import { evaluate } from "../lib/indicators.js";
 
@@ -40,6 +41,7 @@ function summarize(bars) {
 }
 
 export default async function handler(req, res) {
+  if (req.query.view === "screener") return screenerHandler(req, res);
   const symbols = String(req.query.symbols || "")
     .split(",").map((s) => s.trim().toUpperCase()).filter(Boolean)
     .filter((s) => /^[A-Z0-9^.=-]{1,12}$/.test(s))

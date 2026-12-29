@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>S&amp;P 500 Screener</title>
+  <meta name="description" content="Every S&amp;P 500 stock with Yahoo Finance figures, 1-year analyst targets and recommendations, filterable by any column." />
+  <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="screener.css" />
+  <link rel="stylesheet" href="desktop.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="logo" src="logo.png" width="76" height="56" alt="FFS Global" />
+      <span>S&amp;P 500 Screener</span>
+    </div>
+    <p class="updated" id="last-updated" role="status">Loading...</p>
+  </header>
+
+  <main class="sc-main">
+    <div class="sc-bar">
+      <input id="search" type="search" placeholder="Search ticker or company" autocomplete="off" aria-label="Search ticker or company" />
+      <button type="button" class="sc-btn" id="toggle-filters" aria-expanded="false" aria-controls="filters">Filters</button>
+      <button type="button" class="sc-btn" id="reset" hidden>Clear filters</button>
+      <button type="button" class="sc-btn" id="csv">Download CSV</button>
+      <button type="button" class="sc-btn" id="retry" hidden>Retry failed</button>
+    </div>
+    <form class="sc-filters" id="filters" hidden autocomplete="off"></form>
+
+    <div class="progress" id="progress" hidden><div class="bar" id="progress-bar"></div></div>
+    <p class="status" id="status" role="status"></p>
+
+    <section class="sc-summary" id="summary" aria-label="Analyst recommendation distribution" hidden></section>
+
+    <div class="table-wrap sc-wrap">
+      <table class="stocks sc-table">
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <p class="disclaimer">Figures come from Yahoo Finance and can be delayed up to an hour. "1y Target Est" is the average of analysts' price targets, and ratings are analysts' opinions. Not financial advice.</p>
+
+  <script src="nav.js" defer></script>
+  <script type="module" src="screener.js"></script>
+</body>
+</html>
