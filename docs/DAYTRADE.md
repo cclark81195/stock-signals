@@ -2,7 +2,7 @@
 
 A research-and-automation scaffold for quick in-and-out stock trades. **Today it is read-only: it finds setups and backtests them. It cannot place orders.** Live automation is a later, deliberate step (see "Rollout").
 
-Open it at `/daytrade.html`. Run the engine tests with `npm test`.
+The Day Trade Lab page has since been removed; the engine remains. Run the engine tests with `npm test`.
 
 ## Design principle
 
