@@ -28,11 +28,27 @@
 .sc-none { color: var(--muted); }
 .sc-empty { text-align: center; color: var(--muted); }
 .sc-rating { font-weight: 600; }
-.sc-rating.r0, .sc-rating.r1 { color: var(--buy); }
-.sc-rating.r2 { color: var(--hold); }
-.sc-rating.r3, .sc-rating.r4 { color: var(--sell); }
+.sc-rating.r0 { color: var(--buy); }
+.sc-rating.r1 { color: var(--hold); }
+.sc-rating.r2 { color: var(--sell); }
+
+/* ---- Buy / Hold / Sell distribution ---- */
+.sc-split { display: flex; gap: 2px; width: 120px; height: 8px; border-radius: 4px; overflow: hidden; }
+.sc-split i { flex-basis: 0; min-width: 2px; }
+.sc-split .buy { background: var(--buy); }
+.sc-split .hold { background: var(--hold); }
+.sc-split .sell { background: var(--sell); }
+.sc-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.sc-summary[hidden] { display: none; }
+.sc-summary > div { flex: 1 1 280px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.sc-summary h2 { margin-bottom: 6px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.sc-summary .sc-split { width: 100%; height: 10px; }
+.sc-summary p { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.85rem; color: var(--text-2); }
+.sc-summary p .buy strong { color: var(--buy); }
+.sc-summary p .hold strong { color: var(--hold); }
+.sc-summary p .sell strong { color: var(--sell); }
 
 @media (min-width: 1100px) {
   .sc-main { padding: 16px 24px; }
-  .sc-wrap { max-height: calc(100vh - var(--bar-h) - 150px); }
+  .sc-wrap { max-height: calc(100vh - var(--bar-h) - 250px); }
 }

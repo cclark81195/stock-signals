@@ -8,9 +8,11 @@ const money = (v) => "$" + fixed(2)(v);
 const signed = (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
 const big = (v) => (v >= 1e12 ? (v / 1e12).toFixed(2) + "T" : v >= 1e9 ? (v / 1e9).toFixed(1) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : fixed(0)(v));
 const count = fixed(0);
-const RATINGS = ["Strong Buy", "Buy", "Hold", "Underperform", "Sell"];
+const RATINGS = ["Buy", "Hold", "Sell"];
+const share = (v) => Math.round(v) + "%";
 
-// type: "text" searches, "choice" picks from a list, "num" takes a min and max.
+// type: "text" searches, "choice" picks from a list, "num" takes a min and max,
+// "bar" draws the analyst split (sorted by its Buy share, filtered through the % columns).
 // scale: what one unit typed into a filter is worth (market cap is typed in billions).
 const COLS = [
   { key: "symbol", label: "Symbol", type: "text" },
@@ -23,11 +25,13 @@ const COLS = [
   { key: "rating", label: "Recommendation", type: "choice", order: RATINGS },
   { key: "ratingScore", label: "Rating score", type: "num", fmt: fixed(2), title: "Average analyst rating: 1 = strong buy, 5 = sell" },
   { key: "analysts", label: "# Analysts", type: "num", fmt: count },
-  { key: "strongBuy", label: "Strong buy", type: "num", fmt: count },
-  { key: "buy", label: "Buy", type: "num", fmt: count },
-  { key: "hold", label: "Hold", type: "num", fmt: count },
-  { key: "sell", label: "Sell", type: "num", fmt: count },
-  { key: "strongSell", label: "Strong sell", type: "num", fmt: count },
+  { key: "split", label: "Analyst split", type: "bar", sortBy: "buyPct", title: "Share of analysts saying Buy (green), Hold (amber) and Sell (red)" },
+  { key: "buy", label: "Buy", type: "num", fmt: count, title: "Analysts saying Strong Buy or Buy" },
+  { key: "hold", label: "Hold", type: "num", fmt: count, title: "Analysts saying Hold" },
+  { key: "sell", label: "Sell", type: "num", fmt: count, title: "Analysts saying Underperform or Sell" },
+  { key: "buyPct", label: "Buy %", type: "num", fmt: share, unit: "%" },
+  { key: "holdPct", label: "Hold %", type: "num", fmt: share, unit: "%" },
+  { key: "sellPct", label: "Sell %", type: "num", fmt: share, unit: "%" },
   { key: "targetLow", label: "Target low", type: "num", fmt: money, unit: "$" },
   { key: "targetHigh", label: "Target high", type: "num", fmt: money, unit: "$" },
   { key: "marketCap", label: "Market cap", type: "num", fmt: big, unit: "$B", scale: 1e9 },
@@ -52,6 +56,11 @@ try {
   const saved = JSON.parse(localStorage.getItem("screener") || "{}");
   if (saved.filters) state.filters = saved.filters;
   if (COLS.some((c) => c.key === saved.sort)) { state.sort = saved.sort; state.dir = saved.dir === 1 ? 1 : -1; }
+  // forget filters saved for columns or ratings that no longer exist
+  for (const [k, v] of Object.entries(state.filters)) {
+    const c = COLS.find((col) => col.key === k);
+    if (!c || (k === "rating" && !RATINGS.includes(v))) delete state.filters[k];
+  }
 } catch { /* ignore */ }
 const save = () => { try { localStorage.setItem("screener", JSON.stringify({ filters: state.filters, sort: state.sort, dir: state.dir })); } catch { /* ignore */ } };
 
@@ -78,7 +87,8 @@ function matches(row) {
 
 function sorted(rows) {
   const col = COLS.find((c) => c.key === state.sort);
-  const value = (r) => (col.order ? (r[col.key] == null ? null : col.order.indexOf(r[col.key])) : r[col.key]);
+  const key = col.sortBy || col.key;
+  const value = (r) => (col.order ? (r[key] == null ? null : col.order.indexOf(r[key])) : r[key]);
   return rows.sort((a, b) => {
     const x = value(a), y = value(b);
     if (x == null || y == null) return (x == null) - (y == null);   // blanks always last
@@ -86,7 +96,34 @@ function sorted(rows) {
   });
 }
 
+const PARTS = [["Buy", "buy"], ["Hold", "hold"], ["Sell", "sell"]];
+
+// One bar split three ways; counts is { buy, hold, sell }.
+function bar(counts) {
+  const total = counts.buy + counts.hold + counts.sell;
+  const text = PARTS.map(([name, k]) => `${name} ${counts[k]} (${share((counts[k] / total) * 100)})`).join(", ");
+  return `<span class="sc-split" role="img" aria-label="${text}" title="${text}">${PARTS.map(([, k]) => (counts[k] ? `<i class="${k}" style="flex-grow:${counts[k]}"></i>` : "")).join("")}</span>`;
+}
+
+// Totals for the stocks on screen: how they are rated, and how every analyst voted.
+function renderSummary(rows) {
+  const stocks = { buy: 0, hold: 0, sell: 0 }, votes = { buy: 0, hold: 0, sell: 0 };
+  for (const r of rows) {
+    if (r.rating) stocks[r.rating.toLowerCase()]++;
+    if (r.buy != null) for (const [, k] of PARTS) votes[k] += r[k];
+  }
+  const block = (title, counts) => {
+    const total = counts.buy + counts.hold + counts.sell;
+    if (!total) return "";
+    return `<div><h2>${title}</h2>${bar(counts)}<p>${PARTS.map(([name, k]) => `<span class="${k}">${name} <strong>${count(counts[k])}</strong> (${share((counts[k] / total) * 100)})</span>`).join("")}</p></div>`;
+  };
+  const html = block("Stocks by recommendation", stocks) + block("All analyst ratings", votes);
+  $("summary").innerHTML = html;
+  $("summary").hidden = !html;
+}
+
 function cell(c, row) {
+  if (c.type === "bar") return row.buy == null ? `<td class="sc-none">-</td>` : `<td>${bar(row)}</td>`;
   const v = row[c.key];
   if (c.key === "symbol") return `<td><a href="/#sp500/${esc(v)}" title="Open in the Index Scanner"><strong>${esc(v)}</strong></a></td>`;
   if (c.key === "company") return `<td class="sc-co" title="${esc(v)}">${esc(v)}</td>`;
@@ -101,6 +138,7 @@ function render() {
   const rows = sorted(allRows().filter(matches));
   $("rows").innerHTML = rows.map((r) => `<tr>${COLS.map((c) => cell(c, r)).join("")}</tr>`).join("")
     || (state.members.length ? `<tr><td colspan="${COLS.length}" class="sc-empty">No stocks match these filters.</td></tr>` : "");
+  renderSummary(rows);
   const active = Object.keys(state.filters).length;
   $("toggle-filters").textContent = active ? `Filters (${active})` : "Filters";
   $("reset").hidden = !active && !state.search;
@@ -112,7 +150,7 @@ function render() {
 
 function buildFilters() {
   const options = (c) => (c.order || [...new Set(state.members.map((m) => m[c.key]).filter(Boolean))].sort());
-  $("filters").innerHTML = COLS.map((c) => {
+  $("filters").innerHTML = COLS.filter((c) => c.type !== "bar").map((c) => {
     const f = state.filters[c.key];
     const name = esc(c.label) + (c.unit ? ` <span class="hint">(${c.unit})</span>` : "");
     if (c.type === "text") return `<label>${name}<input type="search" data-key="${c.key}" value="${esc(f || "")}" placeholder="Contains..." /></label>`;
@@ -146,7 +184,7 @@ $("head").addEventListener("click", (e) => {
   const key = e.target.closest("[data-sort]")?.dataset.sort;
   if (!key) return;
   if (state.sort === key) state.dir = -state.dir;
-  else { state.sort = key; state.dir = COLS.find((c) => c.key === key).type === "num" ? -1 : 1; }
+  else { state.sort = key; state.dir = ["num", "bar"].includes(COLS.find((c) => c.key === key).type) ? -1 : 1; }
   save(); render();
 });
 
@@ -156,7 +194,8 @@ $("csv").addEventListener("click", () => {
     if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'" + s;   // keep spreadsheets from reading text as a formula
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [COLS.map((c) => q(c.label)).join(","), ...sorted(allRows().filter(matches)).map((r) => COLS.map((c) => q(r[c.key])).join(","))];
+  const cols = COLS.filter((c) => c.type !== "bar");
+  const lines = [cols.map((c) => q(c.label)).join(","), ...sorted(allRows().filter(matches)).map((r) => cols.map((c) => q(r[c.key])).join(","))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
   a.download = `sp500-screener-${new Date().toISOString().slice(0, 10)}.csv`;
