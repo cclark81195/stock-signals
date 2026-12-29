@@ -183,7 +183,7 @@ async function load(symbols) {
     let batch;
     while ((batch = queue.shift())) {
       try {
-        const res = await getJSON(`/api/screener?symbols=${encodeURIComponent(batch.join(","))}`);
+        const res = await getJSON(`/api/quotes?view=screener&symbols=${encodeURIComponent(batch.join(","))}`);
         for (const [s, row] of Object.entries(res.rows || {})) state.data.set(s, row);
         state.failed.push(...Object.keys(res.errors || {}));
         // the oldest batch decides how fresh the table is
