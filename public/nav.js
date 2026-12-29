@@ -3,6 +3,7 @@
 (function () {
   const PAGES = [
     { href: "/", file: "index.html", name: "Index Scanner", desc: "Buy, hold or sell signals for the Dow 30, S&P 500 and Nasdaq-100." },
+    { href: "/screener.html", file: "screener.html", name: "Screener", desc: "Every S&P 500 stock with analyst targets and ratings, filterable by any column." },
     { href: "/daytrade.html", file: "daytrade.html", name: "Day Trade Lab", desc: "Quick in-and-out setups on 5-minute prices, tested with costs." },
     { href: "/swing.html", file: "swing.html", name: "Swing Lab", desc: "Multi-day strategies on up to 10 years of daily prices, versus the S&P 500." },
     { href: "/options.html", file: "options.html", name: "Options", desc: "A full options guide, plus trade ideas from live option chains." },
