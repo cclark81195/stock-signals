@@ -6,6 +6,7 @@
     { href: "/screener.html", file: "screener.html", name: "Screener", desc: "Every S&P 500 stock with analyst targets and ratings, filterable by any column." },
     { href: "/swing.html", file: "swing.html", name: "Swing Lab", desc: "Multi-day strategies on up to 10 years of daily prices, versus the S&P 500." },
     { href: "/options.html", file: "options.html", name: "Options", desc: "A full options guide, plus trade ideas from live option chains." },
+    { href: "/paper.html", file: "paper.html", name: "Paper Trading", desc: "Two strategies with pretend money, tracked daily against SPY." },
   ];
   const bar = document.querySelector("header.topbar");
   if (!bar) return;

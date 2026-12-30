@@ -1,5 +1,9 @@
 {
   "functions": {
+    "api/quotes.js": {
+      "maxDuration": 60,
+      "includeFiles": "data/**"
+    },
     "api/*.js": {
       "maxDuration": 60
     }

@@ -94,6 +94,13 @@ The Day Trade Lab page was removed. Its engine in `lib/daytrade/` and `api/daytr
 
 The **Top 10** tab screens the S&P 500, checks option chains for up to 60 candidates and ranks the best-matching ideas with reasons (`api/options-top`, `public/options-rank.js`).
 
+## Paper Trading
+`/paper.html` tracks two pretend-money strategies against SPY. The history is in `data/paper-trading.json`.
+- **Daily update:** the GitHub Action `Paper trading update` runs `scripts/update-paper-trading.js` on weekdays at 21:30 UTC and commits the new day, which republishes the site. To run it by hand: **Actions > Paper trading update > Run workflow**. Missed days are caught up on the next run.
+- **If it fails:** a needed closing price was missing or looked restated, so that day was not saved. It retries on the next run. A stock that was renamed, acquired or delisted keeps failing until its entry in the data file is corrected by hand.
+- **Rules:** `lib/paper/engine.js`. The Clark Strategy uses the same leaderboard code as `api/swing-signals` (`lib/swing/leaderboard.js`). The Youssi Strategy sells automatically but does not buy replacements yet; empty slots stay in cash.
+- **Refresh prices** calls `/api/quotes?view=paper-live` (cached 60 seconds) and never changes the history.
+
 ## Project layout
 - `public/` - the website itself (`index.html`, `styles.css`, `app.js`, `nav.js` for the shared menu; shared lab styles: `daytrade.css`)
 - `api/` - server functions: `constituents` (index members), `quotes` (prices, P/E + verdicts), `chart` (trend chart data), `indicator-history` (the line behind each indicator's chart), `strategy` (per-stock plain-English strategy, headlines and next earnings date), `sector-pe` (sector average P/E), `daytrade` (Day Trade Lab setups, backtest and the S&P 500 scan), `daytrade-symbols` (the Day Trade Lab symbol picker: SPY, S&P 500, top 5 crypto), `swing` (Swing Lab daily-price backtest), `swing-signals` (live buy / sell alerts for one Swing Lab strategy from the latest prices, including the leaderboard's monthly rebalance)

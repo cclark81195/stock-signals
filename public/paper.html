@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Paper Trading</title>
+  <meta name="description" content="Two stock strategies run with pretend money, tracked daily against $100,000 in SPY." />
+  <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="paper.css" />
+  <link rel="stylesheet" href="desktop.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="logo" src="logo.png" width="76" height="56" alt="FFS Global" />
+      <span>Paper Trading</span>
+    </div>
+    <p class="updated" id="last-updated" role="status">Loading...</p>
+  </header>
+
+  <main class="pt-main">
+    <div class="pt-head">
+      <p class="pt-intro">Two strategies and SPY, each started with $100,000 of pretend money on December 28, 2026. No real orders are placed.</p>
+      <button type="button" class="pt-btn" id="refresh" disabled>Refresh prices</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+
+    <section class="pt-tiles" id="tiles" aria-label="Value and return"></section>
+
+    <section class="pt-card" aria-labelledby="h-chart">
+      <h2 id="h-chart">Value over time</h2>
+      <div class="pt-legend" id="legend"></div>
+      <div class="pt-chart" id="chart" tabindex="0" role="group" aria-label="Line chart of the three daily balances. Use the left and right arrow keys to read each day; the same figures are in the daily balances table."></div>
+      <p class="pt-note">Official daily closes only. Refreshing prices does not change this history.</p>
+    </section>
+
+    <section aria-labelledby="h-daily">
+      <h2 id="h-daily">Daily balances</h2>
+      <div class="table-wrap pt-scroll" id="daily"></div>
+    </section>
+
+    <section aria-labelledby="h-youssi">
+      <h2 id="h-youssi">Youssi Strategy: open positions</h2>
+      <p class="pt-note" id="youssi-note"></p>
+      <div class="table-wrap" id="youssi-pos"></div>
+    </section>
+
+    <section aria-labelledby="h-clark">
+      <h2 id="h-clark">Clark Strategy: open positions</h2>
+      <p class="pt-note" id="clark-note"></p>
+      <div class="table-wrap" id="clark-pos"></div>
+    </section>
+
+    <div class="pt-two">
+      <section aria-labelledby="h-ylog">
+        <h2 id="h-ylog">Youssi trade log</h2>
+        <div class="table-wrap pt-scroll" id="youssi-log"></div>
+      </section>
+      <section aria-labelledby="h-clog">
+        <h2 id="h-clog">Clark trade log</h2>
+        <div class="table-wrap pt-scroll" id="clark-log"></div>
+      </section>
+    </div>
+
+    <div class="pt-two">
+      <section class="pt-card" aria-labelledby="h-yrules">
+        <h2 id="h-yrules">How the Youssi Strategy works</h2>
+        <ul>
+          <li>Holds up to 10 US stocks worth at least $5 billion each, picked for the biggest gap between the price and analysts' 1-year target.</li>
+          <li>At least 70% of a stock's latest ratings must be Buy or Strong Buy, with no more than 2 stocks from one sector.</li>
+          <li>Each purchase is 10% of the portfolio.</li>
+          <li>Sells when the close reaches the target set at purchase, or falls 20% below the purchase price. There is no time limit.</li>
+          <li>Money from a sale stays in cash and the slot shows as open. Automatic replacement buying is not switched on.</li>
+        </ul>
+      </section>
+      <section class="pt-card" aria-labelledby="h-crules">
+        <h2 id="h-crules">How the Clark Strategy works</h2>
+        <ul>
+          <li>Holds the 20 S&amp;P 500 stocks with the strongest 12-month price gain, leaving out the most recent month.</li>
+          <li>Checks the ranking on the first trading day of each month. Stocks that drop out of the top 20 are sold and their replacements bought.</li>
+          <li>Each purchase is 5% of the portfolio, or an equal share of the available money if that is less. Stocks that stay are not resized.</li>
+          <li>Any money not in stocks is held in SPY.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <p class="disclaimer">Pretend money only. Every trade is recorded at the day's official closing price, with no fees, slippage or dividends, so real results would differ. Prices come from Yahoo Finance. Not financial advice.</p>
+
+  <script src="nav.js" defer></script>
+  <script type="module" src="paper.js"></script>
+</body>
+</html>

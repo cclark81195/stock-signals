@@ -1,0 +1,30 @@
+name: Paper trading update
+on:
+  schedule:
+    - cron: "30 21 * * 1-5"   # after the US close, all year round
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: paper-trading
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Add finished trading days
+        run: node scripts/update-paper-trading.js
+      # Runs even if a later day failed: the days finished before it are complete and stay saved.
+      - name: Save
+        if: always()
+        run: |
+          git diff --quiet -- data/paper-trading.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Paper trading: update daily values" -- data/paper-trading.json
+          git pull --rebase
+          git push
