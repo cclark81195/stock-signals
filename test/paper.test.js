@@ -85,14 +85,14 @@ test("the Clark settings match the brief", () => {
 
 test("official closes: later splits are undone, today waits for the close, gaps stay gaps", () => {
   const chart = {
-    t: [at("2027-01-05", "09:30"), at("2027-01-06", "09:30"), at("2027-01-08", "15:59")], close: [50, 51.004, 52], missing: [at("2027-01-07", "09:30")],
+    t: [at("2027-01-05", "09:30"), at("2027-01-06", "09:30"), at("2027-01-08", "09:30")], close: [50, 51.004, 52], missing: [at("2027-01-07", "09:30")],
     splits: [{ t: at("2027-01-06", "09:30"), ratio: 2 }], meta: { regularMarketTime: at("2027-01-08", "16:00") },
   };
   const { closes, splits } = officialCloses(chart, at("2027-01-08", "16:30"));
   assert.deepEqual([...closes].sort(), [["2027-01-05", 100], ["2027-01-06", 51], ["2027-01-07", null], ["2027-01-08", 52]]);
   assert.equal(splits.get("2027-01-06"), 2);
   assert.equal(officialCloses(chart, at("2027-01-08", "15:59")).closes.has("2027-01-08"), false);
-  chart.meta.regularMarketTime = at("2027-01-08", "12:00");
+  chart.t[2] = at("2027-01-08", "16:00");   // Yahoo's provisional bar: the last trade, not the official close
   assert.equal(officialCloses(chart, at("2027-01-08", "16:30")).closes.get("2027-01-08"), null);
 });
 
