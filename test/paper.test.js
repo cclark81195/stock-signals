@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { processDay, youssiCash, openPositions, lastDay, CLARK_QUERY } from "../lib/paper/engine.js";
-import { officialCloses, isNyseHoliday } from "../lib/paper/prices.js";
+import { officialCloses, withLastTrade, isNyseHoliday } from "../lib/paper/prices.js";
 import { update } from "../lib/paper/update.js";
 import { rank, analystDataFits } from "../lib/paper/screen.js";
-import { liveView, isDelayed } from "../lib/paper/api.js";
+import { nextUpdate } from "../lib/paper/schedule.js";
+import { liveView, pageState, isDelayed } from "../lib/paper/api.js";
 import { rotationOptsFromQuery } from "../lib/swing/params.js";
 
 // The brief's starting data, frozen: the real file grows every day.
@@ -123,20 +124,20 @@ function world(days, now, over = {}) {
 
 test("catches up over several days, skips the holiday, and is a no-op when done", async () => {
   const w = world(["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04"], at("2027-01-04", "16:30"));
-  assert.deepEqual(await update(SEED, w), ["2026-12-30", "2026-12-31", "2027-01-04"]);
+  assert.deepEqual((await update(SEED, w)).settled, ["2026-12-30", "2026-12-31", "2027-01-04"]);
   assert.deepEqual(w.saved, ["2026-12-30", "2026-12-31", "2027-01-04"]);
-  assert.deepEqual(await update(SEED, world(["2026-12-29"], at("2026-12-29", "20:00"))), []);
-  assert.deepEqual(await update({ ...SEED, daily: [...SEED.daily, { ...SEED.daily[1], date: "2026-12-31" }] }, world(["2026-12-31"], at("2027-01-01", "16:30"))), []);
+  assert.deepEqual(await update(SEED, world(["2026-12-29"], at("2026-12-29", "20:00"))), { settled: [], preliminary: null });
+  assert.deepEqual(await update({ ...SEED, daily: [...SEED.daily, { ...SEED.daily[1], date: "2026-12-31" }] }, world(["2026-12-31"], at("2027-01-01", "16:30"))), { settled: [], preliminary: null });
 });
 
 test("one stock's missing day stops there, keeping the days before it", async () => {
   const w = world(["2026-12-29", "2026-12-30", "2026-12-31"], at("2026-12-31", "16:30"), { SPY: { "2026-12-31": undefined } });
-  await assert.rejects(update(SEED, w), /2026-12-31: no official close for SPY/);
+  await assert.rejects(update(SEED, w), /2026-12-31: no closing price for SPY/);
   assert.deepEqual(w.saved, ["2026-12-30"]);
 });
 
 test("no bars at all on a trading day is a failure, not a holiday", async () => {
-  await assert.rejects(update(SEED, world(["2026-12-29"], at("2026-12-30", "16:30"))), /2026-12-30: no official close/);
+  await assert.rejects(update(SEED, world(["2026-12-29"], at("2026-12-30", "16:30"))), /2026-12-30: no closing price/);
 });
 
 test("a restated price with no known split stops the update", async () => {
@@ -208,4 +209,55 @@ test("a failed analyst screen leaves the slot open but still saves the day", asy
   assert.equal(openPositions(out.youssi).length, 9);
   await update(SEED, { ...w, getCandidates: async () => [cand("HUT", "Financial Services")] });
   assert.equal(openPositions(out.youssi).length, 10);
+});
+
+// The evening of the 30th: Yahoo lists the day without a close, and only knows each stock's last trade.
+function evening(over = {}) {
+  const w = world(["2026-12-29", "2026-12-30"], at("2026-12-30", "16:30"), Object.fromEntries(Object.keys(closesOf(SEED)).map((s) => [s, { "2026-12-30": null }])));
+  const px = { ...closesOf(SEED), ...over };
+  return { ...w, getChart: async (s) => { const c = await w.getChart(s); return { ...c, meta: { regularMarketTime: at("2026-12-30"), regularMarketPrice: px[s] ?? 50 } }; } };
+}
+
+test("after the close the day is saved as preliminary, and the morning redoes it at official closes", async () => {
+  let pre = null, settled = null;
+  const list = [cand("HUT", "Financial Services")];
+  const w = { ...evening({ WULF: 8.65, SPY: 736 }), getCandidates: async () => list, savePreliminary: (r) => { pre = r; }, save: (s) => { settled = s; } };
+  assert.deepEqual(await update(SEED, w), { settled: [], preliminary: "2026-12-30" });
+  assert.equal(settled, null);
+  assert.equal(lastDay(pre.state).spyclose, 736);
+  assert.deepEqual([pre.state.youssi.trades.at(-1).ticker, pre.candidates], ["HUT", list]);
+  const page = pageState(SEED, pre);
+  assert.deepEqual([page.preliminary, page.settled, page.updatedAt], ["2026-12-30", "2026-12-29", w.now]);
+
+  let again = false;
+  await update(SEED, { ...w, preliminary: pre, savePreliminary: () => { again = true; } });
+  assert.equal(again, false);
+
+  // Officially WULF closed at 8.66, just above its stop: the preliminary sale and purchase never happened.
+  const m = { ...world(["2026-12-29", "2026-12-30"], at("2026-12-31", "05:17"), { WULF: { "2026-12-30": 8.66 } }), preliminary: pre, save: (s) => { settled = s; } };
+  assert.deepEqual(await update(SEED, m), { settled: ["2026-12-30"], preliminary: null });
+  assert.equal(settled.youssi.trades.length, 10);
+  assert.equal(lastDay(settled).spyclose, 736.43);
+  assert.equal(pageState(settled, pre).preliminary, null);
+});
+
+test("a price that isn't from the end of the session is not a closing price", async () => {
+  const w = evening();
+  const stale = { ...w, getChart: async (s) => { const c = await w.getChart(s); if (s === "MU") c.meta.regularMarketTime = at("2026-12-30", "13:00"); return c; } };
+  await assert.rejects(update(SEED, stale), /no closing price for MU/);
+});
+
+test("the last trade is added as a bar only when the day has none", async () => {
+  const c = { ...(await evening().getChart("MU")), open: [1], high: [1], low: [1], volume: [1] };
+  assert.equal(withLastTrade(c, at("2026-12-30", "16:30")).close.at(-1), 712.35);
+  assert.equal(withLastTrade(c, at("2026-12-30", "15:30")), c);
+});
+
+test("next update: the close, the morning after, then over a holiday weekend", () => {
+  const utc = (s) => Date.parse(s + "Z") / 1000, next = (now, settled, shown) => new Date(nextUpdate(utc(now), { settled, shown }) * 1000).toISOString().slice(0, 16);
+  assert.equal(next("2026-12-30T01:30:00", "2026-12-29", "2026-12-29"), "2026-12-30T21:30");
+  assert.equal(next("2026-12-30T21:40:00", "2026-12-29", "2026-12-30"), "2026-12-31T10:17");
+  assert.equal(next("2026-12-31T10:30:00", "2026-12-29", "2026-12-30"), "2026-12-31T12:17");   // the first morning run failed
+  assert.equal(next("2026-12-31T10:30:00", "2026-12-30", "2026-12-30"), "2026-12-31T21:30");
+  assert.equal(next("2027-01-01T10:30:00", "2026-12-31", "2026-12-31"), "2027-01-04T21:30");
 });

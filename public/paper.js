@@ -13,6 +13,7 @@ const clock = (t) => new Date(t * 1000).toLocaleString("en-US", { month: "short"
 const key = (k) => `<span class="pt-key ${k}"></span>`;
 
 let state = null, live = null;
+const early = (date) => (date === state.preliminary ? '<span class="pt-early">Preliminary</span>' : "");
 
 function table(el, heads, rows, empty) {
   el.innerHTML = `<table class="stocks"><thead><tr>${heads.map(([h, num]) => `<th scope="col"${num ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table>`;
@@ -35,7 +36,7 @@ function tiles() {
 
 function daily() {
   table($("daily"), [["Date"], ["Youssi", 1], ["Clark", 1], ["SPY", 1], ["Youssi vs SPY", 1], ["Clark vs SPY", 1]],
-    state.daily.slice().reverse().map((d) => `<tr><td>${day(d.date)}</td>${num(usd(d.youssi))}${num(usd(d.clark))}${num(usd(d.spy))}${num(signedUsd(d.youssi - d.spy), tone(d.youssi - d.spy))}${num(signedUsd(d.clark - d.spy), tone(d.clark - d.spy))}</tr>`));
+    state.daily.slice().reverse().map((d) => `<tr><td>${day(d.date)}${early(d.date)}</td>${num(usd(d.youssi))}${num(usd(d.clark))}${num(usd(d.spy))}${num(signedUsd(d.youssi - d.spy), tone(d.youssi - d.spy))}${num(signedUsd(d.clark - d.spy), tone(d.clark - d.spy))}</tr>`));
 }
 
 function positions(which, targets) {
@@ -54,7 +55,7 @@ function positions(which, targets) {
 
 function log(which) {
   table($(`${which}-log`), [["Date"], ["Action"], ["Stock"], ["Price", 1], ["Shares", 1], ["Amount", 1], ["Reason"]],
-    state[which].trades.slice().reverse().map((t) => `<tr><td>${day(t.date)}</td><td>${esc(t.action)}</td><td class="sym">${esc(t.ticker)}</td>${num(usd(t.price))}${num(t.shares.toLocaleString("en-US", { maximumFractionDigits: 2 }))}${num(usd(t.amount))}<td>${esc(t.reason)}</td></tr>`), "No trades yet");
+    state[which].trades.slice().reverse().map((t) => `<tr><td>${day(t.date)}</td><td>${esc(t.action)}</td><td class="sym">${esc(t.ticker)}</td>${num(usd(t.price))}${num(t.shares.toLocaleString("en-US", { maximumFractionDigits: 2 }))}${num(usd(t.amount))}<td>${esc(t.reason)}${early(t.date)}</td></tr>`), "No trades yet");
 }
 
 // ---- chart -------------------------------------------------------------------
@@ -114,6 +115,15 @@ function render() {
   $("youssi-note").textContent = `${y} of ${SLOTS} slots filled. Cash: ${usd(Math.abs(cash) < 0.005 ? 0 : cash)}.`;
   $("clark-note").textContent = `${c} stocks held. Money parked in SPY at the last close: ${usd(state.clark.momocash)}.`;
 }
+function times() {
+  const last = state.daily[state.daily.length - 1].date;
+  $("times").innerHTML = `<span>Last updated: <strong>${state.updatedAt ? clock(state.updatedAt) : `${day(last)} close (starting data)`}</strong></span>`
+    + (state.nextUpdate ? `<span>Next update: <strong>about ${clock(state.nextUpdate)}</strong></span>` : "");
+}
+const savedNote = () => {
+  const last = day(state.daily[state.daily.length - 1].date);
+  return state.preliminary ? `Preliminary values from the last trades on ${last}. Official closing prices replace them the next morning.` : `Values at the ${last} close.`;
+};
 function setStatus(text, error = false) { $("status").textContent = text; $("status").classList.toggle("error", error); }
 const getJson = async (url) => { const r = await fetch(url); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
 
@@ -123,7 +133,7 @@ $("refresh").addEventListener("click", async () => {
   try {
     const v = await getJson("/api/quotes?view=paper-live");
     const saved = state.daily[state.daily.length - 1].date;
-    if (v.asOfSaved !== saved) { state = await getJson("/api/quotes?view=paper"); daily(); chart(); }   // a new day was saved while the page was open
+    if (v.asOfSaved !== saved || v.updatedAt !== (state.updatedAt || null)) { state = await getJson("/api/quotes?view=paper"); times(); daily(); log("youssi"); log("clark"); chart(); }   // a new day was saved while the page was open
     live = v;
     render();
     const kind = v.delayed === true ? "Delayed quotes" : v.delayed === false ? "Live quotes" : "Quotes (may be delayed)";
@@ -139,10 +149,10 @@ $("refresh").addEventListener("click", async () => {
 try {
   state = await getJson("/api/quotes?view=paper");
   $("legend").innerHTML = SERIES.map(([k, n]) => `<span>${key(k)}${n}</span>`).join("");
-  render(); daily(); log("youssi"); log("clark"); chart();
+  times(); render(); daily(); log("youssi"); log("clark"); chart();
   const last = state.daily[state.daily.length - 1].date;
   $("last-updated").innerHTML = `Saved through the <strong>${day(last)}</strong> close`;
-  setStatus(`Values at the ${day(last)} close.`);
+  setStatus(savedNote());
   $("refresh").disabled = false;
 } catch {
   $("last-updated").textContent = "";

@@ -4,6 +4,11 @@
 .pt-main h2 { font-size: 1.05rem; margin-bottom: 8px; }
 .pt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 8px; }
 .pt-intro { margin: 0; flex: 1 1 320px; color: var(--text-2); }
+.pt-intro p { margin: 0; }
+.pt-intro .pt-times { margin-top: 6px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.pt-times span { display: inline-block; margin-right: 20px; }
+.pt-times strong { color: var(--text); font-weight: 600; }
+.pt-early { color: var(--hold); font-size: 0.8rem; font-weight: 600; margin-left: 6px; }
 .pt-btn { padding: 10px 16px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface); color: var(--accent); font-weight: 600; }
 .pt-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .pt-btn:disabled { opacity: 0.55; cursor: default; }

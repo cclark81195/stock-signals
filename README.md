@@ -96,9 +96,10 @@ The **Top 10** tab screens the S&P 500, checks option chains for up to 60 candid
 
 ## Paper Trading
 `/paper.html` tracks two pretend-money strategies against SPY. The history is in `data/paper-trading.json`.
-- **Daily update:** the GitHub Action `Paper trading update` runs `scripts/update-paper-trading.js` the morning after each trading day (10:17 UTC, with a second try at 12:17), because Yahoo publishes official closes overnight, and commits the new day, which republishes the site. To run it by hand: **Actions > Paper trading update > Run workflow**. Missed days are caught up on the next run.
+- **Daily update:** the GitHub Action `Paper trading update` runs `scripts/update-paper-trading.js` and commits the result, which republishes the site. To run it by hand: **Actions > Paper trading update > Run workflow**. Missed days are caught up on the next run.
+- **Preliminary, then official:** the 21:30 UTC run saves the day at its last trades in `data/paper-trading-preliminary.json`, marked Preliminary on the page. Yahoo publishes official closes overnight, so the 10:17 UTC run (retry at 12:17) works the day out again from the settled history and replaces it. A trade can change if a price was within cents of a target or stop.
 - **If it fails:** a needed closing price was missing, not official yet, or looked restated, so that day was not saved. It retries on the next run. A stock that was renamed, acquired or delisted keeps failing until its entry in the data file is corrected by hand.
-- **Rules:** `lib/paper/engine.js`. The Clark Strategy uses the same leaderboard code as `api/swing-signals` (`lib/swing/leaderboard.js`). The Youssi Strategy fills a free slot from `lib/paper/screen.js`, which ranks US companies on Yahoo's analyst data. That data is only ever current, so a slot can be filled only for the latest trading day, before the next one opens; otherwise it stays in cash until the next update.
+- **Rules:** `lib/paper/engine.js`. The Clark Strategy uses the same leaderboard code as `api/swing-signals` (`lib/swing/leaderboard.js`). The Youssi Strategy fills a free slot from `lib/paper/screen.js`, which ranks US companies on Yahoo's analyst data. That data is only ever current, so it is read right after the close and reused the next morning; a slot can be filled only for the latest trading day; otherwise it stays in cash until the next update.
 - **Refresh prices** calls `/api/quotes?view=paper-live` (cached 60 seconds) and never changes the history.
 
 ## Project layout

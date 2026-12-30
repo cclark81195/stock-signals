@@ -26,7 +26,10 @@
 
   <main class="pt-main">
     <div class="pt-head">
-      <p class="pt-intro">Two strategies and SPY, each started with $100,000 of pretend money on December 28, 2026. No real orders are placed.</p>
+      <div class="pt-intro">
+        <p>Two strategies and SPY, each started with $100,000 of pretend money on December 28, 2026. No real orders are placed.</p>
+        <p class="pt-times" id="times"></p>
+      </div>
       <button type="button" class="pt-btn" id="refresh" disabled>Refresh prices</button>
     </div>
     <p class="status" id="status" role="status"></p>
@@ -37,7 +40,7 @@
       <h2 id="h-chart">Value over time</h2>
       <div class="pt-legend" id="legend"></div>
       <div class="pt-chart" id="chart" tabindex="0" role="group" aria-label="Line chart of the three daily balances. Use the left and right arrow keys to read each day; the same figures are in the daily balances table."></div>
-      <p class="pt-note">Official daily closes only, added the morning after each trading day. Refreshing prices does not change this history.</p>
+      <p class="pt-note">Each day is added shortly after the market closes, then confirmed with official closing prices the next morning. Refreshing prices does not change this history.</p>
     </section>
 
     <section aria-labelledby="h-daily">
@@ -92,7 +95,7 @@
     </div>
   </main>
 
-  <p class="disclaimer">Pretend money only. Every trade is recorded at the day's official closing price, with no fees, slippage or dividends, so real results would differ. Prices come from Yahoo Finance. Not financial advice.</p>
+  <p class="disclaimer">Pretend money only. Every trade is recorded at the day's closing price, with no fees, slippage or dividends, so real results would differ. Prices come from Yahoo Finance. Not financial advice.</p>
 
   <script src="nav.js" defer></script>
   <script type="module" src="paper.js"></script>
