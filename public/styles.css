@@ -69,15 +69,22 @@ h1, h2 { margin: 0; }
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   padding: 12px max(16px, env(safe-area-inset-left)) 12px max(16px, env(safe-area-inset-right));
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: saturate(1.4) blur(10px);
-  border-bottom: 1px solid var(--border);
+  /* A black and gold banner in both light and dark mode, to match the logo's own background. */
+  color-scheme: dark;
+  --gold: #dcb768;
+  --surface: #1a1917; --surface-2: #211f1b; --border: #3a352a; --text: #ffffff; --text-2: #d2cfc4; --muted: #a09c8f;
+  --accent: var(--gold); --hold: #e8ab45; --shadow: none;
+  background: #000; color: var(--text);
+}
+.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: linear-gradient(90deg, #8a6429, #f0d48f 30%, #b98a3e 65%, #6d4e1f);
 }
 .updated { order: 3; flex-basis: 100%; margin: -4px 0 0; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .updated strong { color: var(--text-2); font-weight: 600; }
 .updated.stale strong { color: var(--hold); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
-.brand .logo { display: block; height: 56px; width: auto; border-radius: 8px; background: #000; }
+.brand .logo { display: block; height: 72px; width: auto; margin: -6px 0; }
 /* ---- Site menu (shared; built by nav.js) ---- */
 .topbar-left { display: flex; align-items: center; gap: 10px; }
 .menu-btn {
@@ -329,7 +336,7 @@ table.stocks { width: 100%; border-collapse: collapse; }
 @media (max-width: 640px) {
   :root { font-size: 14px; }
   .brand span { display: none; }
-  .brand .logo { height: 44px; }
+  .brand .logo { height: 64px; }
   .hide-sm { display: none; }
   .stocks td, .stocks th { padding: 9px 8px; }
   .co { max-width: 130px; }
