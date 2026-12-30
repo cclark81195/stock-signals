@@ -31,7 +31,7 @@ It runs on **Vercel** (free) and needs no installs, no API keys and no coding.
 14. Click **Deploy** and wait about a minute for the confetti.
 15. Click **Continue to Dashboard**. Your link is shown under **Domains**, e.g. `stock-signals-yourname.vercel.app`.
 
-That's your shareable link. It works on any phone or computer, and anyone you send it to can open it without an account.
+That's your link. The site asks for a password: in Vercel, under **Settings → Environment Variables**, set `SITE_PASSWORD` (and `ALERT_KEY` for scheduled alerts, which add `&key=...` to the `/api/swing-signals` address), then redeploy. Without `SITE_PASSWORD` the site stays locked.
 
 **Link straight to a stock:** the address updates as you click, e.g. `.../#sp500/NVDA` (or `#dow/...`, `#nasdaq100/...`), so you can copy it and send someone a specific stock.
 
