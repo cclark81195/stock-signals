@@ -6,6 +6,7 @@ import { getConstituents } from "../lib/constituents.js";
 import { runLeaderboard, RANGE } from "../lib/swing/leaderboard.js";
 import { CLARK_QUERY } from "../lib/paper/engine.js";
 import { update } from "../lib/paper/update.js";
+import { screen, analystDataFits } from "../lib/paper/screen.js";
 
 const FILE = new URL("../data/paper-trading.json", import.meta.url);
 const dry = process.argv.includes("--dry-run");
@@ -20,12 +21,14 @@ async function patiently(fn) {
   }
 }
 
+const now = Math.floor(Date.now() / 1000);
 try {
   await update(JSON.parse(readFileSync(FILE, "utf8")), {
-    now: Math.floor(Date.now() / 1000),
+    now,
     getChart: (s) => patiently(() => fetchChart(s, "6mo", "1d")),
     getSignal: (asOf) => runLeaderboard(CLARK_QUERY, { asOf, fetchBars: (s) => patiently(() => fetchChart(s, RANGE, "1d")) }),
     getSectors: async () => new Map((await getConstituents("sp500")).members.map((m) => [m.symbol, m.sector])),
+    getCandidates: async (date) => (analystDataFits(date, now) ? screen(date, now, patiently) : null),
     save: (state) => { if (!dry) writeFileSync(FILE, JSON.stringify(state, null, 1) + "\n"); },
     log: console.log,
   });

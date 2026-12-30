@@ -1,8 +1,10 @@
 name: Paper trading update
 on:
   schedule:
-    - cron: "30 21 * * 1-5"      # after the US close, all year round
-    - cron: "17 10 * * 2-6"      # next morning: Yahoo often publishes the official close only overnight
+    # The morning after each trading day (Tuesday to Saturday): Yahoo publishes official closes overnight.
+    - cron: "17 10 * * 2-6"
+    # A second try before the market opens. Does nothing if the first one worked.
+    - cron: "17 12 * * 2-6"
   workflow_dispatch:
 permissions:
   contents: write

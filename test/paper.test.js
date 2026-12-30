@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { processDay, youssiCash, openPositions, lastDay, CLARK_QUERY } from "../lib/paper/engine.js";
 import { officialCloses, isNyseHoliday } from "../lib/paper/prices.js";
 import { update } from "../lib/paper/update.js";
+import { rank, analystDataFits } from "../lib/paper/screen.js";
 import { liveView, isDelayed } from "../lib/paper/api.js";
 import { rotationOptsFromQuery } from "../lib/swing/params.js";
 
@@ -155,4 +156,56 @@ test("live view: saved prices give the saved values, a new split changes nothing
   assert.equal(liveView(SEED, quotes).clark, null);
   assert.deepEqual(liveView(SEED, quotes).missing, ["MU"]);
   assert.deepEqual([isDelayed({ exchangeDataDelayedBy: 15 }), isDelayed({ exchangeDataDelayedBy: 0 }), isDelayed({}), isDelayed(null)], [true, false, null, null]);
+});
+
+const cand = (ticker, sector, extra = {}) => ({ ticker, sector, country: "United States", close: 50, target: 100, buypct: 0.9, analysts: 10, mktcap: 8, ...extra });
+const STOPPED = { ...closesOf(SEED), WULF: 8 };   // WULF (Financial Services) hits its stop; BMNR is the sector's other holding
+
+test("Youssi refills a sold slot with the best stock the rules allow", () => {
+  const candidates = [cand("WULF", "Financial Services"), cand("MSTR", "Technology"), cand("TTMI", "Technology"), cand("HUT", "Financial Services"), cand("NEXT", "Energy")];
+  const out = processDay(SEED, "2026-12-30", { closes: STOPPED, candidates });
+  const p = openPositions(out.youssi).at(-1);
+  assert.equal(p.ticker, "HUT");   // WULF was just sold, MSTR is held, and Technology already has two
+  assert.equal(openPositions(out.youssi).length, 10);
+  assert.deepEqual([p.entry, p.target, p.stop, p.cost], [50, 100, 40, 7393.72]);   // all the cash there is: less than 10%
+  assert.equal(youssiCash(out), 0);
+  assert.equal(lastDay(out).youssi, lastDay(processDay(SEED, "2026-12-30", { closes: STOPPED })).youssi);
+});
+
+test("Youssi buys 10% at most, and no purchase takes a sector above 20% of the portfolio", () => {
+  const closes = { ...STOPPED, WULF: 23.2 };   // sold at its target: more cash than one slot needs
+  const candidates = [cand("HUT", "Financial Services"), cand("NEXT", "Energy")];
+  const out = processDay(SEED, "2026-12-30", { closes, candidates });
+  assert.equal(openPositions(out.youssi).at(-1).cost, Math.floor(lastDay(out).youssi * 10) / 100);
+  assert.ok(youssiCash(out) > 10000);
+  const big = processDay(SEED, "2026-12-30", { closes: { ...closes, BMNR: 20 }, candidates });   // BMNR alone is now well over 10%
+  assert.equal(openPositions(big.youssi).at(-1).ticker, "NEXT");
+});
+
+test("Youssi may buy a stock back only after 30 days", () => {
+  const sold = processDay(SEED, "2026-12-30", { closes: STOPPED });
+  const later = (date) => processDay({ ...sold, daily: [...sold.daily, { ...lastDay(sold), date: date.slice(0, 8) + "01" }] }, date, { closes: STOPPED, candidates: [cand("WULF", "Financial Services", { close: 8 })] });
+  assert.equal(openPositions(later("2027-01-29").youssi).length, 9);
+  assert.equal(openPositions(later("2027-01-30").youssi).length, 10);
+});
+
+test("the shopping list keeps US companies over $5B with 70% Buy ratings, best upside first", () => {
+  const rows = [cand("B", "Energy"), cand("A", "Energy", { target: 120 }), cand("AU", "Energy", { country: "Australia" }), cand("SM", "Energy", { mktcap: 4.99 }), cand("LO", "Energy", { buypct: 0.69 }), cand("OK", "Energy", { buypct: 0.7, target: 60 }), cand("NO", "Energy", { target: null })];
+  assert.deepEqual(rank(rows).map((r) => r.ticker), ["A", "B", "OK"]);
+});
+
+test("analyst data fits a day only until the next session opens", () => {
+  assert.equal(analystDataFits("2026-12-30", at("2026-12-31", "05:17")), true);
+  assert.equal(analystDataFits("2026-12-30", at("2026-12-31", "09:30")), false);
+  assert.equal(analystDataFits("2026-12-31", at("2027-01-04", "09:00")), true);    // over New Year's Day and the weekend
+  assert.equal(analystDataFits("2026-12-31", at("2027-01-05", "05:00")), false);
+});
+
+test("a failed analyst screen leaves the slot open but still saves the day", async () => {
+  const days = ["2026-12-29", "2026-12-30"], over = { WULF: { "2026-12-30": 8 } };
+  let out; const w = { ...world(days, at("2026-12-31", "05:17"), over), save: (s) => { out = s; } };
+  await update(SEED, { ...w, getCandidates: async () => { throw new Error("Yahoo responded 429"); } });
+  assert.equal(openPositions(out.youssi).length, 9);
+  await update(SEED, { ...w, getCandidates: async () => [cand("HUT", "Financial Services")] });
+  assert.equal(openPositions(out.youssi).length, 10);
 });

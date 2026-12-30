@@ -96,9 +96,9 @@ The **Top 10** tab screens the S&P 500, checks option chains for up to 60 candid
 
 ## Paper Trading
 `/paper.html` tracks two pretend-money strategies against SPY. The history is in `data/paper-trading.json`.
-- **Daily update:** the GitHub Action `Paper trading update` runs `scripts/update-paper-trading.js` on weekdays at 21:30 UTC, and again the next morning at 10:17 UTC because Yahoo often publishes official closes only overnight, and commits the new day, which republishes the site. To run it by hand: **Actions > Paper trading update > Run workflow**. Missed days are caught up on the next run.
+- **Daily update:** the GitHub Action `Paper trading update` runs `scripts/update-paper-trading.js` the morning after each trading day (10:17 UTC, with a second try at 12:17), because Yahoo publishes official closes overnight, and commits the new day, which republishes the site. To run it by hand: **Actions > Paper trading update > Run workflow**. Missed days are caught up on the next run.
 - **If it fails:** a needed closing price was missing, not official yet, or looked restated, so that day was not saved. It retries on the next run. A stock that was renamed, acquired or delisted keeps failing until its entry in the data file is corrected by hand.
-- **Rules:** `lib/paper/engine.js`. The Clark Strategy uses the same leaderboard code as `api/swing-signals` (`lib/swing/leaderboard.js`). The Youssi Strategy sells automatically but does not buy replacements yet; empty slots stay in cash.
+- **Rules:** `lib/paper/engine.js`. The Clark Strategy uses the same leaderboard code as `api/swing-signals` (`lib/swing/leaderboard.js`). The Youssi Strategy fills a free slot from `lib/paper/screen.js`, which ranks US companies on Yahoo's analyst data. That data is only ever current, so a slot can be filled only for the latest trading day, before the next one opens; otherwise it stays in cash until the next update.
 - **Refresh prices** calls `/api/quotes?view=paper-live` (cached 60 seconds) and never changes the history.
 
 ## Project layout

@@ -37,7 +37,7 @@
       <h2 id="h-chart">Value over time</h2>
       <div class="pt-legend" id="legend"></div>
       <div class="pt-chart" id="chart" tabindex="0" role="group" aria-label="Line chart of the three daily balances. Use the left and right arrow keys to read each day; the same figures are in the daily balances table."></div>
-      <p class="pt-note">Official daily closes only. Refreshing prices does not change this history.</p>
+      <p class="pt-note">Official daily closes only, added the morning after each trading day. Refreshing prices does not change this history.</p>
     </section>
 
     <section aria-labelledby="h-daily">
@@ -73,10 +73,11 @@
         <h2 id="h-yrules">How the Youssi Strategy works</h2>
         <ul>
           <li>Holds up to 10 US stocks worth at least $5 billion each, picked for the biggest gap between the price and analysts' 1-year target.</li>
-          <li>At least 70% of a stock's latest ratings must be Buy or Strong Buy, with no more than 2 stocks from one sector.</li>
-          <li>Each purchase is 10% of the portfolio.</li>
+          <li>At least 70% of a stock's latest ratings must be Buy or Strong Buy, with no more than 2 stocks from one sector. No purchase may take a sector above 20% of the portfolio.</li>
+          <li>Each purchase is 10% of the portfolio, or the remaining cash if that is less.</li>
           <li>Sells when the close reaches the target set at purchase, or falls 20% below the purchase price. There is no time limit.</li>
-          <li>Money from a sale stays in cash and the slot shows as open. Automatic replacement buying is not switched on.</li>
+          <li>After a sale, the top-ranked stock that fits these rules is bought at the same day's close. A stock sold in the last 30 days is not bought again.</li>
+          <li>If the analyst data cannot be read in full, the money stays in cash and the slot shows as open until the next trading day.</li>
         </ul>
       </section>
       <section class="pt-card" aria-labelledby="h-crules">
