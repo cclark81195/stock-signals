@@ -30,7 +30,7 @@ function tiles() {
     const gap = k === "spy" || spy == null ? null : v - spy;
     return `<article class="pt-tile"><h2>${key(k)}${k === "spy" ? "$100,000 in SPY" : name}</h2><strong>${usd(v)}</strong>
       <p><span class="${tone(v - START)}">${pct(v / START - 1)}</span> since the start</p>
-      ${gap == null ? "" : `<p><span class="${tone(gap)}">${usd(Math.abs(gap))} (${(Math.abs(gap) / START * 100).toFixed(2)} points) ${gap >= 0 ? "ahead of" : "behind"} SPY</span></p>`}</article>`;
+      ${gap == null ? "" : `<p><span class="${tone(gap)}">${usd(Math.abs(gap))} (${(Math.abs(gap) / START * 100).toFixed(2)}%) ${gap >= 0 ? "ahead of" : "behind"} SPY</span></p>`}</article>`;
   }).join("");
 }
 
